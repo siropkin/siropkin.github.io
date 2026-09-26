@@ -60,7 +60,7 @@ const locations = [
     }
 ];
 
-const realNow = new Date(); // Actual current time (for "Now" label and pulse)
+const realNow = new Date(); // Actual current time (durations, recency shading, the pulse)
 
 // ========================================================================
 // GLOBAL CONFIGURATION - Single source of truth
@@ -71,18 +71,8 @@ const CONFIG = {
         MOBILE: 768
     },
 
-    // Time Machine settings
-    TIME: {
-        START_YEAR: 1985,
-        END_YEAR: realNow.getFullYear(),
-        PIXELS_PER_YEAR: 150,
-        SCROLL_DELAY: 100,
-        SMOOTH_SCROLL_DELAY: 500,
-    },
-
     // Map display settings
     MAP: {
-        SCALE: { MOBILE: 3.5, DESKTOP: 6.5 },
         BORDER_WIDTH: 0.8,
     },
 
@@ -93,6 +83,7 @@ const CONFIG = {
         SHADOW_BLUR: 12,
         SHADOW_OFFSET: 3,
         BORDER_WIDTH: 1,
+        LABEL_FONT_SIZE: 10,
     },
 
     // Colors - synced with CSS variables
@@ -100,7 +91,6 @@ const CONFIG = {
         // Canvas colors from CSS
         COUNTRY: null, // Will be set from CSS
         BORDER: null,  // Will be set from CSS
-        TEXT_NUMBER: null, // Will be set from CSS
         // Point color interpolation
         BG_INTERPOLATION: {
             START: [28, 25, 23],
@@ -139,18 +129,6 @@ const debounce = (func, delay) => {
     };
 };
 
-// Throttle utility - executes immediately then limits rate
-const throttle = (func, delay) => {
-    let lastCall = 0;
-    return (...args) => {
-        const now = Date.now();
-        if (now - lastCall >= delay) {
-            lastCall = now;
-            func(...args);
-        }
-    };
-};
-
 // Date utilities - consolidated
 const DateUtils = {
     format: (date) => {
@@ -169,7 +147,10 @@ const DateUtils = {
     },
 
     formatDuration: (start, end, now = new Date()) => {
-        const days = DateUtils.getDurationDays(start, end, now);
+        return DateUtils.formatDays(DateUtils.getDurationDays(start, end, now));
+    },
+
+    formatDays: (days) => {
         const years = Math.floor(days / 365);
         const months = Math.floor((days % 365) / 30);
 
@@ -181,6 +162,12 @@ const DateUtils = {
             years > 0 ? `${years} year${years > 1 ? 's' : ''}` : '',
             months > 0 ? `${months} month${months > 1 ? 's' : ''}` : ''
         ].filter(Boolean).join(' ');
+    },
+
+    // Compact: "20y", "8.5y", "3mo"
+    formatDaysCompact: (days) => {
+        if (days >= 365) return `${(days / 365).toFixed(1).replace(/\.0$/, '')}y`;
+        return `${Math.max(1, Math.round(days / 30.4))}mo`;
     }
 };
 
@@ -202,7 +189,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Initialize colors from CSS
     CONFIG.COLORS.COUNTRY = getCSSVar('--color-canvas-country');
     CONFIG.COLORS.BORDER = getCSSVar('--color-canvas-border');
-    CONFIG.COLORS.TEXT_NUMBER = getCSSVar('--color-canvas-text');
     const mapApp = createMapApp(locations);
     mapApp.init();
 
@@ -230,12 +216,6 @@ function createMapApp(locationData) {
         canvas: document.getElementById('map'),
         overlays: document.getElementById('map-overlays'),
         tooltip: document.getElementById('tooltip'),
-        // Time Machine elements
-        timeMachineWrapper: document.getElementById('time-machine-wrapper'),
-        scrollContainer: document.getElementById('time-scroll-container'),
-        scrollSpacer: document.getElementById('time-scroll-spacer'),
-        mapViewport: document.getElementById('map-viewport'),
-        timelineStops: document.getElementById('timeline-stops'),
     };
 
     // ====================================================================
@@ -245,111 +225,57 @@ function createMapApp(locationData) {
     let projection = null;
     let path = null;
     let cachedWorldData = null;
-    // Time Machine state
-    let currentScrollDate = new Date(realNow); // Start at present
-    let animationFrameId = null;
-    let isProgrammaticScroll = false; // Track if scroll is programmatic
     let selectedLocationIndex = null;
     // Button pool for overlay accessibility
     let buttonPool = [];
-    let timelineStopButtons = [];
 
+    const now = realNow; // Static map — no time machine
+    const allLocations = locationData.map((loc, index) => ({ ...loc, originalIndex: index }));
 
     // ====================================================================
     // DATA PIPELINE
     // ====================================================================
-    const isAtPresent = (date) =>
-        date.getFullYear() === realNow.getFullYear() &&
-        date.getMonth() >= realNow.getMonth();
-
-    const getVisibleLocations = (date) => {
-        return locationData
-            .map((loc, index) => ({ ...loc, originalIndex: index }))
-            .filter(loc => date >= loc.startDate);
-    };
-
-    const computeLocationData = (visibleLocations, now) => {
-        if (!projection || visibleLocations.length === 0) return [];
+    const computeLocationData = () => {
+        if (!projection) return [];
 
         const dpr = window.devicePixelRatio || 1;
         const minRadius = isMobile() ? CONFIG.POINT.RADIUS_MIN.MOBILE : CONFIG.POINT.RADIUS_MIN.DESKTOP;
         const maxRadius = isMobile() ? CONFIG.POINT.RADIUS_MAX.MOBILE : CONFIG.POINT.RADIUS_MAX.DESKTOP;
 
-        // For each location, calculate the "effective end" at current scroll position
-        // This is min(endDate, now) - so duration grows smoothly as you scroll
-        const effectiveEnds = visibleLocations.map(loc => {
-            const endTime = loc.endDate instanceof Date ? loc.endDate.getTime() : Infinity;
-            // Cap at scroll position - duration grows as you scroll through a location's time
-            return new Date(Math.min(endTime, now.getTime()));
-        });
-
-        // Compute durations using effective ends
-        const durations = visibleLocations.map((loc, i) =>
+        const effectiveEnds = allLocations.map(loc => loc.endDate || now);
+        const durations = allLocations.map((loc, i) =>
             DateUtils.getDurationDays(loc.startDate, effectiveEnds[i], effectiveEnds[i])
         );
 
-        // Use SQRT scale for better visual distribution
-        // Linear scale makes small durations invisible (21 days vs 7317 days)
-        // Sqrt compresses the range so small values are more visible
-        // Use realNow (not scroll date) so scale is FIXED - scrolling back shrinks all points
-        const maxPossibleDuration = DateUtils.getDurationDays(locationData[0].startDate, realNow, realNow);
+        // SQRT scale: linear makes small durations invisible next to 20-year ones
+        const maxPossibleDuration = DateUtils.getDurationDays(locationData[0].startDate, now, now);
         const radiusScale = d3.scaleSqrt(
             [0, maxPossibleDuration],
             [minRadius, maxRadius]
         );
 
-        // Color/opacity: based on "time distance" from scroll position
-        // When at present: each location colored by its actual end date (old = light, recent = dark)
-        // When scrolling back: ALL locations shift lighter because scroll position is earlier
+        // Recency: current location dark, long-ago light
         const timelineStart = locationData[0].startDate;
-
-        // For each location, calculate how "current" it is at the scroll position
-        // A location that just started or is active = dark
-        // A location that ended long ago = light
         const getLocationAge = (effectiveEnd) => {
-            // Age = how long ago this location ended relative to scroll position
-            // 0 = current (just ended or still active), 1 = very old
             const timeSinceEnd = now.getTime() - effectiveEnd.getTime();
             const maxAge = now.getTime() - timelineStart.getTime();
             return Math.max(0, Math.min(1, timeSinceEnd / maxAge));
         };
 
-        // Create color interpolators using utility
         const bgColorInterpolator = ColorInterpolator.create(
             CONFIG.COLORS.BG_INTERPOLATION.START,
             CONFIG.COLORS.BG_INTERPOLATION.END,
             0.5
         );
-
         const borderColorInterpolator = ColorInterpolator.create(
             CONFIG.COLORS.BORDER_INTERPOLATION.START,
             CONFIG.COLORS.BORDER_INTERPOLATION.END,
             0.5
         );
 
-        // Color scale functions that use age
-        const bgColorScale = (effectiveEnd) => {
-            const age = getLocationAge(effectiveEnd);
-            return bgColorInterpolator(age);
-        };
-
-        const borderColorScale = (effectiveEnd) => {
-            const age = getLocationAge(effectiveEnd);
-            return borderColorInterpolator(age);
-        };
-
-        // Opacity: current location = full opacity, old = faded
-        const getOpacity = (effectiveEnd) => {
-            const age = getLocationAge(effectiveEnd);
-            return CONFIG.COLORS.OPACITY.MAX - (age * (CONFIG.COLORS.OPACITY.MAX - CONFIG.COLORS.OPACITY.MIN));
-        };
-
-        return visibleLocations.map((loc, i) => {
+        return allLocations.map((loc, i) => {
             const [x, y] = projection(loc.coordinates);
-            const isCurrentLocation = loc.originalIndex === locationData.length - 1 && !loc.endDate;
-
-            // Color based on effectiveEnd, but scale endpoint moves with scroll
-            const colorDate = effectiveEnds[i];
+            const age = getLocationAge(effectiveEnds[i]);
 
             return {
                 location: loc,
@@ -359,61 +285,12 @@ function createMapApp(locationData) {
                 cssX: x / dpr,
                 cssY: y / dpr,
                 radius: radiusScale(durations[i]),
-                backgroundColor: bgColorScale(colorDate),
-                borderColor: borderColorScale(colorDate),
-                opacity: getOpacity(colorDate),
-                shouldPulse: isCurrentLocation && isAtPresent(now),
+                backgroundColor: bgColorInterpolator(age),
+                borderColor: borderColorInterpolator(age),
+                opacity: CONFIG.COLORS.OPACITY.MAX - (age * (CONFIG.COLORS.OPACITY.MAX - CONFIG.COLORS.OPACITY.MIN)),
+                shouldPulse: loc.originalIndex === locationData.length - 1 && !loc.endDate,
                 durationDays: durations[i],
             };
-        });
-    };
-
-    // ====================================================================
-    // TIME MACHINE UTILITIES
-    // ====================================================================
-    const scrollToDate = (scrollTop) => {
-        const maxScroll = DOM.scrollContainer.scrollHeight - DOM.scrollContainer.clientHeight;
-        if (maxScroll <= 0) return new Date(realNow);
-
-        const scrollProgress = Math.max(0, Math.min(1, scrollTop / maxScroll));
-        const startDate = new Date(CONFIG.TIME.START_YEAR, 0, 1);
-        const endDate = new Date(CONFIG.TIME.END_YEAR, 11, 31);
-        const totalMs = endDate.getTime() - startDate.getTime();
-        const currentMs = startDate.getTime() + (scrollProgress * totalMs);
-
-        return new Date(currentMs);
-    };
-
-    const dateToScroll = (date) => {
-        const startDate = new Date(CONFIG.TIME.START_YEAR, 0, 1);
-        const endDate = new Date(CONFIG.TIME.END_YEAR, 11, 31);
-        const totalMs = endDate.getTime() - startDate.getTime();
-        const dateMs = Math.max(startDate.getTime(), Math.min(endDate.getTime(), date.getTime()));
-        const progress = (dateMs - startDate.getTime()) / totalMs;
-        const maxScroll = DOM.scrollContainer.scrollHeight - DOM.scrollContainer.clientHeight;
-
-        return progress * maxScroll;
-    };
-
-    const updateScrollHeight = () => {
-        const viewportHeight = DOM.timeMachineWrapper.clientHeight;
-        const totalYears = CONFIG.TIME.END_YEAR - CONFIG.TIME.START_YEAR;
-        const height = viewportHeight + (totalYears * CONFIG.TIME.PIXELS_PER_YEAR);
-        DOM.scrollSpacer.style.height = `${height}px`;
-    };
-
-    const withProgrammaticScroll = (action, delay = CONFIG.TIME.SCROLL_DELAY) => {
-        isProgrammaticScroll = true;
-        action();
-        setTimeout(() => { isProgrammaticScroll = false; }, delay);
-    };
-
-    const scrollToPresent = () => {
-        requestAnimationFrame(() => {
-            withProgrammaticScroll(() => {
-                DOM.scrollContainer.scrollTop = DOM.scrollContainer.scrollHeight - DOM.scrollContainer.clientHeight;
-                currentScrollDate = new Date(realNow);
-            });
         });
     };
 
@@ -421,18 +298,30 @@ function createMapApp(locationData) {
     // PROJECTION & CANVAS
     // ====================================================================
     const createProjection = (width, height) => {
+        // Fit the journey + its surroundings to the canvas — the corridor
+        // US→Russia dominates (~80% of the width) without a whole-planet view.
+        // MultiPoint, not a bounds polygon: polygon edges get great-circle
+        // resampled in d3 and bulge poleward, which shrinks the fit.
         const longitudes = locationData.map(loc => loc.coordinates[0]);
         const latitudes = locationData.map(loc => loc.coordinates[1]);
+        const journeyPoints = {
+            type: 'MultiPoint',
+            coordinates: [
+                ...locationData.map(loc => loc.coordinates),
+                [Math.min(...longitudes) - 20, Math.min(...latitudes) - 8],
+                [Math.max(...longitudes) + 20, Math.max(...latitudes) + 8]
+            ]
+        };
 
-        const centerLon = (Math.min(...longitudes) + Math.max(...longitudes)) / 2;
-        const centerLat = (Math.min(...latitudes) + Math.max(...latitudes)) / 2;
-
-        const scaleFactor = isMobile() ? CONFIG.MAP.SCALE.MOBILE : CONFIG.MAP.SCALE.DESKTOP;
+        // Margin floor keeps the largest marker clear of the viewport edges
+        // (device px — 96 covers a 24px-radius marker at dpr 3)
+        const marginX = Math.max(width * 0.03, 96);
 
         return d3.geoMercator()
-            .center([centerLon, centerLat])
-            .scale(width / scaleFactor)
-            .translate([width / 2, height / 2]);
+            .fitExtent(
+                [[marginX, height * 0.08], [width - marginX, height * 0.92]],
+                journeyPoints
+            );
     };
 
     const resizeCanvas = () => {
@@ -469,7 +358,6 @@ function createMapApp(locationData) {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'map-overlay-btn';
-        btn.setAttribute('tabindex', '0');
         Object.assign(btn.style, {
             position: 'absolute',
             border: 'none',
@@ -488,12 +376,9 @@ function createMapApp(locationData) {
             e.preventDefault();
             const index = Number.parseInt(btn.dataset.index, 10);
             if (Number.isFinite(index)) {
-                selectedLocationIndex = index;
-                updateTimeline();
+                selectedLocationIndex = index === selectedLocationIndex ? null : index;
                 // Re-render to apply selected styles before showing tooltip
-                const visible = getVisibleLocations(currentScrollDate);
-                const computed = computeLocationData(visible, currentScrollDate);
-                render(computed);
+                render(computeLocationData());
             }
             showButtonTooltip(btn);
         });
@@ -510,7 +395,7 @@ function createMapApp(locationData) {
 
         const startDateStr = DateUtils.format(location.startDate);
         const endDateStr = location.endDate ? DateUtils.format(location.endDate) : 'Present';
-        const durationStr = DateUtils.formatDuration(location.startDate, location.endDate, currentScrollDate);
+        const durationStr = DateUtils.formatDuration(location.startDate, location.endDate, now);
         const label = `${location.city}, ${location.country}. From ${startDateStr} to ${endDateStr} (${durationStr})`;
 
         btn.className = `map-overlay-btn${shouldPulse ? ' i-am-here' : ''}${isSelected ? ' is-selected' : ''}`;
@@ -520,7 +405,7 @@ function createMapApp(locationData) {
         btn.style.width = `${cssRadius * 2}px`;
         btn.style.height = `${cssRadius * 2}px`;
         btn.style.display = '';
-        btn.innerHTML = `<span class="sr-only">${label}</span>`;
+        btn.textContent = '';
 
         // Store data for event handlers
         btn.dataset.location = JSON.stringify(location);
@@ -572,7 +457,7 @@ function createMapApp(locationData) {
     };
 
     const drawPoint = (data) => {
-        const { x, y, index, radius, backgroundColor, borderColor, opacity } = data;
+        const { x, y, radius, backgroundColor, borderColor, opacity } = data;
         const dpr = window.devicePixelRatio || 1;
 
         // Draw point with shadow
@@ -591,21 +476,47 @@ function createMapApp(locationData) {
         ctx.lineWidth = CONFIG.POINT.BORDER_WIDTH * dpr;
         ctx.stroke();
         ctx.restore();
+    };
 
-        // Draw order number
-        const orderNumber = index + 1;
-        const fontSize = Math.max(8, radius * 0.9) * dpr;
-        ctx.font = `bold ${fontSize}px Arial`;
+    const drawLabel = (data) => {
+        const dpr = window.devicePixelRatio || 1;
+        ctx.save();
+        ctx.font = `bold ${CONFIG.POINT.LABEL_FONT_SIZE * dpr}px Arial`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillStyle = CONFIG.COLORS.TEXT_NUMBER;
-        ctx.fillText(orderNumber.toString(), x, y);
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+        ctx.shadowBlur = 3 * dpr;
+        ctx.fillText(String(data.index + 1), (data.labelCssX ?? data.cssX) * dpr, (data.labelCssY ?? data.cssY) * dpr);
+        ctx.restore();
     };
 
     const render = (computedData) => {
         drawMapBase();
-        computedData.forEach(data => drawPoint(data));
-        updateOverlayButtons(computedData);
+        // Larger points first so smaller ones (e.g. Izhevsk under Chaykovsky) stay visible on top
+        const ordered = [...computedData].sort((a, b) => b.radius - a.radius);
+        // A point whose center is covered by an on-top neighbor slides its number
+        // into the visible crescent of its own circle — always inside its circle.
+        // Labels draw after all circles, so a nudged number stays readable.
+        ordered.forEach((p, i) => {
+            for (let j = i + 1; j < ordered.length; j++) {
+                const q = ordered[j];
+                const dx = p.cssX - q.cssX;
+                const dy = p.cssY - q.cssY;
+                const dist = Math.hypot(dx, dy);
+                if (dist >= q.radius) continue;
+                const away = dist < 0.01 ? { x: 0.7, y: 0.7 } : { x: dx / dist, y: dy / dist };
+                const bandLo = Math.max(0, q.radius - dist); // crescent start along the away ray
+                const glyphHalf = CONFIG.POINT.LABEL_FONT_SIZE * 0.35;
+                const offset = Math.max(0, Math.min((bandLo + p.radius) / 2, p.radius - glyphHalf - 1));
+                p.labelCssX = p.cssX + away.x * offset;
+                p.labelCssY = p.cssY + away.y * offset;
+                break; // one occluder is enough at this scale
+            }
+        });
+        ordered.forEach(data => drawPoint(data));
+        ordered.forEach(data => drawLabel(data));
+        updateOverlayButtons(ordered);
     };
 
     const drawMap = async () => {
@@ -617,35 +528,32 @@ function createMapApp(locationData) {
                 cachedWorldData = await d3.json('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json');
             } catch (error) {
                 console.error('Error loading world data:', error);
+                DOM.container.innerHTML = '<p style="text-align:center;padding:2rem;">Map data failed to load</p>';
                 return;
             }
         }
 
         // Use the new pipeline
-        const visible = getVisibleLocations(currentScrollDate);
-        const computed = computeLocationData(visible, currentScrollDate);
-        render(computed);
+        render(computeLocationData());
     };
 
     // ====================================================================
     // INTERACTION HANDLERS
     // ====================================================================
     const showTooltip = (location, x, y, buttonRadius) => {
-        const now = currentScrollDate;
         const startDate = location.startDate instanceof Date ? location.startDate : new Date(location.startDate);
         const endDate = location.endDate ? (location.endDate instanceof Date ? location.endDate : new Date(location.endDate)) : null;
 
-        // Effective end is capped at scroll position
-        const effectiveEnd = endDate && endDate < now ? endDate : now;
-        const hasEnded = endDate && endDate <= now;
+        const effectiveEnd = endDate || now;
+        const hasEnded = !!endDate;
 
         const startDateStr = DateUtils.format(startDate);
         const endDateStr = hasEnded ? DateUtils.format(endDate) : 'Present';
 
-        // Time spent: from start to effective end (respects scroll position)
+        // Time spent: from start to end (or now, for the current location)
         const durationStr = DateUtils.formatDuration(startDate, effectiveEnd, now);
 
-        // Time passed: only if location ended before scroll position
+        // Time passed: only for locations that have ended
         const distanceStr = hasEnded
             ? DateUtils.formatDuration(endDate, now, now)
             : 'Current';
@@ -699,208 +607,6 @@ function createMapApp(locationData) {
         DOM.tooltip.style.display = 'none';
     };
 
-    const rerenderCurrentMapState = () => {
-        const visible = getVisibleLocations(currentScrollDate);
-        const computed = computeLocationData(visible, currentScrollDate);
-        render(computed);
-    };
-
-    const focusLocationFromTimeline = (index) => {
-        selectedLocationIndex = index;
-        updateTimeline();
-        rerenderCurrentMapState();
-
-        const selectedBtn = buttonPool.find((btn) =>
-            btn.style.display !== 'none' &&
-            Number.parseInt(btn.dataset.index, 10) === index
-        );
-
-        if (selectedBtn) {
-            showButtonTooltip(selectedBtn);
-        } else {
-            hideTooltip();
-        }
-    };
-
-    const clearLocationFocus = () => {
-        if (selectedLocationIndex === null) return;
-        selectedLocationIndex = null;
-        updateTimeline();
-        rerenderCurrentMapState();
-        hideTooltip();
-    };
-
-    // ====================================================================
-    // TIME MACHINE UI
-    // ====================================================================
-    const getCurrentLocationIndex = (date = currentScrollDate) => {
-        let activeIndex = 0;
-
-        for (let i = 0; i < locationData.length; i++) {
-            const location = locationData[i];
-            const locEndDate = location.endDate || realNow;
-
-            if (date >= location.startDate && date <= locEndDate) {
-                return i;
-            }
-
-            if (date >= location.startDate) {
-                activeIndex = i;
-            }
-        }
-
-        return activeIndex;
-    };
-
-    const getLocationAgeAtDate = (location, date = currentScrollDate) => {
-        const timelineStartMs = locationData[0].startDate.getTime();
-        const nowMs = date.getTime();
-        const locationEndMs = location.endDate ? location.endDate.getTime() : nowMs;
-        const effectiveEndMs = Math.min(locationEndMs, nowMs);
-        const maxAge = Math.max(1, nowMs - timelineStartMs);
-        const timeSinceEnd = Math.max(0, nowMs - effectiveEndMs);
-        return Math.max(0, Math.min(1, timeSinceEnd / maxAge));
-    };
-
-    const timelineTextColorInterpolator = ColorInterpolator.create(
-        CONFIG.COLORS.BG_INTERPOLATION.START,
-        CONFIG.COLORS.BG_INTERPOLATION.END,
-        0.5
-    );
-
-    const getTimelineTextColor = (location, date = currentScrollDate) => {
-        // Keep map-like age tinting but cap at readable lightness.
-        const age = getLocationAgeAtDate(location, date);
-        const readableAge = Math.min(0.72, age);
-        return timelineTextColorInterpolator(readableAge);
-    };
-
-    const jumpToLocation = (index, smooth = true) => {
-        const safeIndex = Math.max(0, Math.min(locationData.length - 1, index));
-        const targetDate = locationData[safeIndex].startDate;
-        const targetScroll = dateToScroll(targetDate);
-
-        withProgrammaticScroll(() => {
-            DOM.scrollContainer.scrollTo({
-                top: targetScroll,
-                behavior: smooth ? 'smooth' : 'auto'
-            });
-        }, smooth ? CONFIG.TIME.SMOOTH_SCROLL_DELAY : CONFIG.TIME.SCROLL_DELAY);
-    };
-
-    const initTimeline = () => {
-        if (!DOM.timelineStops) return;
-
-        DOM.timelineStops.innerHTML = '';
-        timelineStopButtons = [];
-        DOM.timelineStops.onmouseleave = clearLocationFocus;
-
-        const locationsDescending = locationData
-            .map((location, index) => ({ location, index }))
-            .reverse();
-
-        locationsDescending.forEach(({ location, index }) => {
-            const stopBtn = document.createElement('div');
-            stopBtn.className = 'timeline-stop';
-            stopBtn.setAttribute('role', 'listitem');
-            stopBtn.dataset.index = String(index);
-            const durationDays = DateUtils.getDurationDays(
-                location.startDate,
-                location.endDate || realNow,
-                realNow
-            );
-
-            stopBtn.style.flex = `${Math.max(1, durationDays)} 1 0`;
-            stopBtn.setAttribute('aria-label', `${index + 1}. ${location.city}`);
-            stopBtn.title = `${index + 1}. ${location.city}`;
-
-            const numberSpan = document.createElement('span');
-            numberSpan.className = 'timeline-stop-number';
-            numberSpan.textContent = String(index + 1);
-
-            const citySpan = document.createElement('span');
-            citySpan.className = 'timeline-stop-name';
-            citySpan.textContent = location.city;
-
-            stopBtn.appendChild(numberSpan);
-            stopBtn.appendChild(citySpan);
-            stopBtn.addEventListener('mouseenter', () => focusLocationFromTimeline(index));
-            stopBtn.addEventListener('touchstart', () => {
-                if (selectedLocationIndex === index) {
-                    clearLocationFocus();
-                } else {
-                    focusLocationFromTimeline(index);
-                }
-            }, { passive: true });
-
-            timelineStopButtons.push({ button: stopBtn, locationIndex: index });
-            DOM.timelineStops.appendChild(stopBtn);
-        });
-
-        updateTimeline();
-    };
-
-    const updateTimeline = () => {
-        const activeIndex = getCurrentLocationIndex();
-
-        timelineStopButtons.forEach(({ button, locationIndex }) => {
-            const location = locationData[locationIndex];
-            const isActive = locationIndex === activeIndex;
-            const isSelected = locationIndex === selectedLocationIndex;
-            button.style.setProperty('--timeline-stop-color', getTimelineTextColor(location, currentScrollDate));
-            button.classList.toggle('is-active', isActive);
-            button.classList.toggle('is-selected', isSelected);
-            if (isActive) {
-                button.setAttribute('aria-current', 'true');
-            } else {
-                button.removeAttribute('aria-current');
-            }
-        });
-    };
-
-    const initPageWheel = () => {
-        DOM.timeMachineWrapper.addEventListener('wheel', (e) => {
-            if (e.target.closest('#journey-controls')) return;
-            e.preventDefault();
-            DOM.scrollContainer.scrollTop += e.deltaY;
-        }, { passive: false });
-    };
-
-    const initKeyboardNavigation = () => {
-        document.addEventListener('keydown', (e) => {
-            // Skip if typing in input field
-            if (e.target.matches('input, textarea, select')) return;
-
-            // Skip if modifier keys pressed (preserve browser shortcuts)
-            if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-
-            if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-                e.preventDefault();
-                jumpToLocation(getCurrentLocationIndex() + 1, true);
-            } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-                e.preventDefault();
-                jumpToLocation(getCurrentLocationIndex() - 1, true);
-            }
-        });
-    };
-
-    const handleScroll = () => {
-        if (animationFrameId) {
-            cancelAnimationFrame(animationFrameId);
-        }
-
-        animationFrameId = requestAnimationFrame(() => {
-            currentScrollDate = scrollToDate(DOM.scrollContainer.scrollTop);
-
-            // Simple pipeline: filter → compute → render
-            const visible = getVisibleLocations(currentScrollDate);
-            const computed = computeLocationData(visible, currentScrollDate);
-
-            render(computed);
-            updateTimeline();
-        });
-    };
-
     // ====================================================================
     // INITIALIZATION
     // ====================================================================
@@ -912,63 +618,31 @@ function createMapApp(locationData) {
             return;
         }
 
-        // Initialize Time Machine
-        updateScrollHeight();
-        initTimeline();
-        initPageWheel();
-        initKeyboardNavigation();
-        scrollToPresent();
-
-        // Set up scroll handler
-        DOM.scrollContainer.addEventListener('scroll', handleScroll, { passive: true });
-
-        // Set up resize handlers
+        // Redraw on viewport changes and when the journey view becomes visible
         const debouncedResize = debounce(() => {
-            requestAnimationFrame(() => {
-                // Preserve current date position
-                const savedDate = new Date(currentScrollDate.getTime());
-                updateScrollHeight();
-                // Restore scroll position based on saved date
-                requestAnimationFrame(() => {
-                    withProgrammaticScroll(() => {
-                        DOM.scrollContainer.scrollTop = dateToScroll(savedDate);
-                        currentScrollDate = savedDate;
-                    });
-                });
-                resizeCanvas();
-                initTimeline(); // Reinit for mobile/desktop switch
-                updateTimeline();
-            });
+            requestAnimationFrame(resizeCanvas);
         }, CONFIG.DEBOUNCE_DELAY);
 
         window.addEventListener('resize', debouncedResize);
-
-        // Handle orientation change immediately without debounce
         window.addEventListener('orientationchange', () => {
-            setTimeout(() => {
-                requestAnimationFrame(() => {
-                    const savedDate = new Date(currentScrollDate.getTime());
-                    updateScrollHeight();
-                    requestAnimationFrame(() => {
-                        withProgrammaticScroll(() => {
-                            DOM.scrollContainer.scrollTop = dateToScroll(savedDate);
-                        });
-                    });
-                    resizeCanvas();
-                    initTimeline(); // Reinit for orientation switch
-                    updateTimeline();
-                });
-            }, 50);
+            setTimeout(() => requestAnimationFrame(resizeCanvas), 50);
+        });
+        document.addEventListener('viewchange', (e) => {
+            if (e.detail === 'journey') resizeCanvas();
         });
 
         // Email obfuscation
         const emailLink = document.getElementById('email');
         if (emailLink) {
-            const buildEmail = () => 'mail' + 'to' + ':' + 'ivan' + '.' + 'seredkin' + '@' + 'gmail' + '.' + 'com';
+            const buildEmail = () => 'mail' + 'to' + ':' + 'ivan' + '.' + 'seredkin' + '+srdkn' + '@' + 'gmail' + '.' + 'com';
             emailLink.addEventListener('mouseover', () => { emailLink.href = buildEmail(); });
             emailLink.addEventListener('focus', () => { emailLink.href = buildEmail(); });
             emailLink.addEventListener('mouseout', () => { emailLink.href = '#'; });
             emailLink.addEventListener('blur', () => { emailLink.href = '#'; });
+            // href="#" would otherwise push a hash and flip the view to journey
+            emailLink.addEventListener('click', (e) => {
+                if (emailLink.getAttribute('href') === '#') e.preventDefault();
+            });
         }
 
         // Initial draw
@@ -982,45 +656,265 @@ function createMapApp(locationData) {
 }
 
 // ========================================================================
-// VIEW SWITCHER: journey <-> projects
+// VIEW SWITCHER: journey <-> projects (header nav)
 // ========================================================================
 (function initViewSwitcher() {
     const views = {
         journey: document.getElementById('journey'),
         projects: document.getElementById('projects')
     };
-    const flip = document.getElementById('flip-word');
-    const pre = document.getElementById('intro-pre');
-    const tail = document.getElementById('intro-tail');
+    const buttons = document.querySelectorAll('#view-nav button');
 
-    function fitWidth(isJourney, instant) {
-        const face = flip.querySelector(isJourney ? '.flip-front' : '.flip-back');
-        if (instant) flip.style.transition = 'none';
-        flip.style.width = face.getBoundingClientRect().width + 'px';
-        if (instant) { void flip.offsetWidth; flip.style.transition = ''; }
-    }
+    const viewFromHash = () => (location.hash === '#projects' ? 'projects' : 'journey');
+    let currentView = null;
 
-    function setView(name) {
+    function setView(name, push = true) {
         Object.entries(views).forEach(([key, section]) => {
             section.hidden = key !== name;
         });
-        const isJourney = name === 'journey';
-        flip.classList.toggle('flipped', !isJourney);
-        flip.setAttribute('aria-pressed', String(!isJourney));
-        pre.textContent = isJourney ? 'This is my ' : 'This is what I do at nights and weekends — my ';
-        tail.textContent = isJourney ? ' around the world:' : ':';
-        document.body.classList.toggle('night', !isJourney);
-        fitWidth(isJourney);
+        buttons.forEach((btn) => {
+            btn.setAttribute('aria-pressed', String(btn.dataset.view === name));
+        });
+        document.body.classList.toggle('night', name === 'projects');
+        document.querySelector('main').scrollTop = 0;
+        if (push && name !== currentView) {
+            const url = location.pathname + location.search + (name === 'projects' ? '#projects' : '');
+            history.pushState(null, '', url);
+        }
+        currentView = name;
+        // Hidden views lay out at 0×0 — charts and the map must re-render once visible
+        document.dispatchEvent(new CustomEvent('viewchange', { detail: name }));
     }
 
-    // fit once fonts are in, so the measured face width is final
-    if (document.fonts && document.fonts.ready) {
-        document.fonts.ready.then(() => fitWidth(true, true));
-    } else {
-        fitWidth(true, true);
+    buttons.forEach((btn) => {
+        btn.addEventListener('click', () => setView(btn.dataset.view));
+    });
+
+    window.addEventListener('hashchange', () => setView(viewFromHash(), false));
+
+    setView(viewFromHash(), false);
+})();
+
+// ========================================================================
+// JOURNEY CHARTS: flags / timeline / cities (from `locations`)
+// ========================================================================
+(function initJourneyCharts() {
+    const COUNTRY_FLAGS = {
+        'Russia': '🇷🇺',
+        'Turkey': '🇹🇷',
+        'United States': '🇺🇸'
+    };
+    const flag = (country) => COUNTRY_FLAGS[country] || '🏳️';
+    const now = realNow;
+    const daysLived = (loc) => DateUtils.getDurationDays(loc.startDate, loc.endDate, now);
+
+    // Recency shading — the same ramp the map points use (old = light, current = dark)
+    const spanMs = now.getTime() - locations[0].startDate.getTime();
+    const ageInterpolator = ColorInterpolator.create(
+        CONFIG.COLORS.BG_INTERPOLATION.START,
+        CONFIG.COLORS.BG_INTERPOLATION.END,
+        0.5
+    );
+    const recency = (loc) => {
+        const age = Math.max(0, Math.min(1, (now.getTime() - (loc.endDate || now).getTime()) / spanMs));
+        return { age, color: ageInterpolator(age) };
+    };
+
+    // WCAG contrast between a segment bg and the two candidate text colors decides on-light/on-dark
+    const relLuminance = (r, g, b) => {
+        const f = (c) => {
+            c /= 255;
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+        };
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+    };
+    const contrast = (l1, l2) => (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    const INK_LUM = relLuminance(28, 25, 23);
+    const WHITE_LUM = relLuminance(255, 255, 255);
+    const textOnLight = (bgColor) => {
+        const [r, g, b] = bgColor.match(/\d+/g).map(Number);
+        const bgLum = relLuminance(r, g, b);
+        return contrast(bgLum, INK_LUM) >= contrast(bgLum, WHITE_LUM);
+    };
+
+    // --- Flags: emoji size ∝ sqrt(time lived in country) ---
+    const countryDays = new Map();
+    locations.forEach((loc) => {
+        countryDays.set(loc.country, (countryDays.get(loc.country) || 0) + daysLived(loc));
+    });
+    const countries = [...countryDays.entries()]
+        .map(([country, days]) => ({ country, days }))
+        .sort((a, b) => b.days - a.days);
+    const maxCountryDays = countries[0].days;
+
+    const flagsEl = document.getElementById('chart-flags');
+    flagsEl.innerHTML = countries.map((c) => {
+        const size = Math.round(32 + 78 * Math.sqrt(c.days / maxCountryDays));
+        return `<div class="flag-stat">
+            <span class="flag-emoji" style="font-size:${size}px" aria-hidden="true">${flag(c.country)}</span>
+            <span class="flag-name">${c.country}</span>
+            <span class="flag-days">${DateUtils.formatDays(c.days)}</span>
+        </div>`;
+    }).join('');
+    // role="img" hides children from the a11y tree — the label must carry the data itself
+    flagsEl.setAttribute('aria-label',
+        `Time lived in each country: ${countries.map((c) => `${c.country} ${DateUtils.formatDays(c.days)}`).join(', ')}`);
+
+    // --- Timeline: one chronological bar, segments ∝ duration ---
+    const timelineEl = document.getElementById('chart-timeline');
+    const totalDays = DateUtils.getDurationDays(locations[0].startDate, now, now);
+
+    const renderTimeline = () => {
+        const width = timelineEl.clientWidth;
+        let cumDays = 0;
+        const segs = locations.map((loc) => {
+            const days = daysLived(loc);
+            const startPct = (cumDays / totalDays) * 100;
+            cumDays += days;
+            return { loc, days, startPct };
+        });
+
+        const bar = segs.map((s) => {
+            const { color } = recency(s.loc);
+            const px = (s.days / totalDays) * width;
+            const endStr = s.loc.endDate ? DateUtils.format(s.loc.endDate) : 'Present';
+            const title = `${s.loc.city}, ${s.loc.country} · ${DateUtils.format(s.loc.startDate)} – ${endStr} (${DateUtils.formatDays(s.days)})`;
+            return `<div class="tl-seg ${textOnLight(color) ? 'on-light' : 'on-dark'}" style="flex:${s.days} 1 0;background:${color}" title="${title}">
+                ${px >= 22 ? `<span class="tl-flag" aria-hidden="true">${flag(s.loc.country)}</span>` : ''}
+                ${px >= 120 ? `<span class="tl-name">${s.loc.city}</span>` : ''}
+            </div>`;
+        }).join('');
+
+        // Year marks at chapter boundaries, alternating two levels (endpoints only on narrow screens)
+        const showAll = width >= 600;
+        const boundaries = [
+            ...segs.map((s) => ({ pct: s.startPct, label: String(s.loc.startDate.getFullYear()) })),
+            { pct: 100, label: 'now' }
+        ];
+        const years = boundaries.map((b, i) => {
+            const isFirst = i === 0;
+            const isLast = i === boundaries.length - 1;
+            if (!showAll && !isFirst && !isLast) return '';
+            const cls = `tl-year${i % 2 ? ' alt' : ''}${isFirst ? ' first' : ''}${isLast ? ' last' : ''}`;
+            return `<span class="${cls}" style="left:${b.pct}%">${b.label}</span>`;
+        }).join('');
+
+        timelineEl.innerHTML = `<div class="tl-bar">${bar}</div><div class="tl-years">${years}</div>`;
+    };
+
+    renderTimeline();
+    window.addEventListener('resize', debounce(renderTimeline, CONFIG.DEBOUNCE_DELAY));
+    document.addEventListener('viewchange', (e) => {
+        if (e.detail === 'journey') renderTimeline();
+    });
+
+    // --- Cities: name size ∝ sqrt(duration), echoing the flags chart ---
+    const cities = locations
+        .map((loc) => ({ loc, days: daysLived(loc) }))
+        .sort((a, b) => b.days - a.days);
+    const maxCityDays = cities[0].days;
+
+    document.getElementById('chart-cities').innerHTML = cities.map(({ loc, days }) => {
+        const size = Math.round(15 + 29 * Math.sqrt(days / maxCityDays));
+        return `<div class="city-row">
+            <div class="city-line" style="font-size:${size}px">
+                <span aria-hidden="true">${flag(loc.country)}</span>
+                <span class="city-name">${loc.city}</span>
+            </div>
+            <span class="city-days">${DateUtils.formatDaysCompact(days)}${loc.endDate ? '' : ' · now'}</span>
+        </div>`;
+    }).join('');
+})();
+
+// ========================================================================
+// PROJECT META: GitHub stars + marketplace users (cached, silent on failure)
+// ========================================================================
+(function initProjectMeta() {
+    const CACHE_TTL = 24 * 60 * 60 * 1000; // 24h — unauthenticated APIs rate-limit
+
+    async function cached(key, load) {
+        try {
+            const c = JSON.parse(localStorage.getItem(key));
+            if (c && Date.now() - c.t < CACHE_TTL) return c.d;
+        } catch { /* corrupted cache → reload */ }
+
+        const d = await load();
+        if (d == null) return null;
+        try {
+            localStorage.setItem(key, JSON.stringify({ t: Date.now(), d }));
+        } catch { /* storage full → skip caching */ }
+        return d;
     }
 
-    flip.addEventListener('click', () => {
-        setView(flip.classList.contains('flipped') ? 'journey' : 'projects');
+    const fetchJson = async (url) => {
+        const res = await fetch(url);
+        return res.ok ? res.json() : null;
+    };
+
+    const STORES = {
+        cws: {
+            label: 'users',
+            load: async (id) => {
+                const d = await fetchJson(`https://img.shields.io/chrome-web-store/users/${id}.json`);
+                return d && d.value ? String(d.value) : null;
+            }
+        },
+        vsc: {
+            label: 'installs',
+            load: async (id) => {
+                // Shields retired its VS Marketplace badge — use the gallery API (CORS-open)
+                const d = await fetch('https://marketplace.visualstudio.com/_apis/public/gallery/extensionquery', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json;api-version=3.0-preview.1' },
+                    body: JSON.stringify({
+                        filters: [{ criteria: [{ filterType: 8, value: 'Microsoft.VisualStudio.Code' }, { filterType: 7, value: id }] }],
+                        flags: 914 // include statistics
+                    })
+                }).then((res) => (res.ok ? res.json() : null)).catch(() => null);
+                const stats = d && d.results && d.results[0] && d.results[0].extensions[0] && d.results[0].extensions[0].statistics;
+                const install = stats && stats.find((s) => s.statisticName === 'install');
+                return install ? String(Math.round(install.value)) : null;
+            }
+        },
+        jb: {
+            label: 'downloads',
+            load: async (id) => {
+                const d = await fetchJson(`https://img.shields.io/jetbrains/plugin/d/${id}.json`);
+                return d && d.value ? String(d.value) : null;
+            }
+        },
+    };
+
+    document.querySelectorAll('.projects-list [data-repo], .projects-list [data-store]').forEach(async (li) => {
+        const parts = [];
+        if (li.dataset.repo) {
+            const stars = await cached(`gh:stars:${li.dataset.repo}`, async () => {
+                const d = await fetchJson(`https://api.github.com/repos/${li.dataset.repo}`);
+                return d ? Number(d.stargazers_count) : null;
+            }).catch(() => null);
+            if (stars != null) parts.push(`★ ${stars}`); // thin space — full space reads too wide in mono
+        }
+        if (li.dataset.store) {
+            const [kind, id] = li.dataset.store.split(':');
+            const store = STORES[kind];
+            if (store) {
+                const value = await cached(`store:${kind}:${id}`, () => store.load(id)).catch(() => null);
+                if (value) parts.push(`${value} ${store.label}`);
+            }
+        }
+        const meta = li.querySelector('.project-meta');
+        if (meta && parts.length) {
+            // Built with DOM nodes, not innerHTML: store values are remote strings
+            meta.textContent = '';
+            parts.forEach((p) => {
+                const sep = document.createElement('span');
+                sep.className = 'sep';
+                sep.textContent = '·';
+                meta.appendChild(sep);
+                const val = document.createElement('span');
+                val.textContent = String(p);
+                meta.appendChild(val);
+            });
+        }
     });
 })();

@@ -35,69 +35,81 @@
     <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js" crossorigin="anonymous"></script>
 
     <!-- Styles -->
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=10">
 </head>
 <body>
 <header>
-    <h1>Hi! I'm Ivan 👋</h1>
+    <h1>Hi! I'm Ivan <span aria-hidden="true">👋</span></h1>
+    <nav id="view-nav" aria-label="Sections">
+        <button type="button" data-view="journey" aria-pressed="true">journey</button>
+        <button type="button" data-view="projects" aria-pressed="false">projects</button>
+    </nav>
 </header>
 
 <main>
-    <p id="intro-line"><span id="intro-pre">This is my </span><button type="button" id="flip-word" class="flip-word" aria-pressed="false" style="width:55.64px"><span class="flip-inner"><span class="flip-face flip-front">journey</span><span class="flip-face flip-back">projects</span></span></button><span id="intro-tail"> around the world:</span></p>
-
     <section id="journey">
+        <p class="view-intro">And this is where I lived most:</p>
+        <div id="chart-flags" role="img" aria-label="Time lived in each country, shown as scaled flags"></div>
 
-        <!-- Journey controls -->
-        <div id="journey-controls" aria-label="Journey controls">
-            <div id="timeline-stops" role="list" aria-label="Journey locations"></div>
-        </div>
+        <p class="chart-caption">…and this is by city:</p>
+        <div id="chart-cities" role="img" aria-label="Time lived in each city"></div>
 
-        <div id="time-machine-wrapper">
-            <!-- Scrollable container -->
-            <div id="time-scroll-container" class="hide-scrollbar" tabindex="-1">
-                <div id="time-scroll-spacer"></div>
-            </div>
+        <p class="chart-caption">…and this is on timeline:</p>
+        <div id="chart-timeline" role="img" aria-label="Chronological timeline of where I lived"></div>
 
-            <!-- Fixed map viewport -->
-            <div id="map-viewport">
-                <div id="map-container">
-                    <canvas id="map"></canvas>
-                    <div id="map-overlays"></div>
-                    <div id="tooltip"></div>
-                </div>
+        <p class="chart-caption">…and this is on map:</p>
+
+        <div id="map-wrapper">
+            <div id="map-container">
+                <canvas id="map" aria-hidden="true"></canvas>
+                <div id="map-overlays"></div>
+                <div id="tooltip"></div>
             </div>
         </div>
     </section>
 
     <section id="projects" hidden>
+        <p class="view-intro">And this is what keeps me fresh:</p>
         <div id="projects-scroll">
+            <h2 class="project-year">2026</h2>
             <ul class="projects-list">
-                <li>🛠️ <strong><a href="https://srdkn.com/side-project-census/" target="_blank">side project census</a></strong> — year-to-date census of r/SideProject: 90,758 side projects classified and counted — what people build, ship, and mostly launch to one upvote</li>
-                <li>📡 <strong><a href="https://srdkn.com/offer-radar/" target="_blank">offer radar</a></strong> — every recruiter pitch I've received, logged &amp; answered</li>
-                <li>🌉 <strong><a href="https://github.com/siropkin/chrome-bridge" target="_blank">chrome-bridge</a></strong> — let any AI agent drive your real logged-in Chrome — tabs, sessions, SSO — via one CLI and one extension, zero dependencies</li>
-                <li>✴️ <strong><a href="https://github.com/siropkin/claude-code-statusline" target="_blank">claude-code-statusline</a></strong> — custom statusline for Claude Code CLI that shows account spending limits, session cost, context usage, model info, and git status</li>
-                <li>📊 <strong><a href="https://github.com/siropkin/budi" target="_blank">budi</a></strong> — AI cost analytics for coding agents — know where your tokens and money go</li>
-                <li>🏎️ <strong><a href="https://github.com/siropkin/dom-racer" target="_blank">dom-racer</a></strong> — Chrome extension that turns any webpage into a tiny top-down arcade racer</li>
-                <li>🤖 <strong><a href="https://github.com/siropkin/robinhood-ai-trading-bot" target="_blank">robinhood-ai-trading-bot</a></strong> — simple AI-powered trading bot for Robinhood</li>
-                <li>⌨️ <strong><a href="https://github.com/siropkin/kursor" target="_blank">kursor-intellij</a></strong> — IntelliJ plugin: color-coded keyboard language on your cursor</li>
-                <li>⌨️ <strong><a href="https://github.com/siropkin/kursor-vscode" target="_blank">kursor-vscode</a></strong> — VS Code extension: keyboard language indicator on your cursor</li>
-                <li>🗺️ <strong><a href="https://goodplaygroundmap.com" target="_blank">ai-playground-map</a></strong> — find playgrounds for kids nearby, powered by Gemini AI</li>
-                <li>🧩 <strong><a href="https://github.com/siropkin/ai-tech-task-solver-chrome-extension" target="_blank">ai-tech-task-solver-chrome-extension</a></strong> — Chrome extension using GPT-4 Vision &amp; Claude to solve coding challenges</li>
-                <li>🍕 <strong><a href="https://github.com/siropkin/verkadalizer" target="_blank">verkadalizer</a></strong> — AI that turns text-based food menus into realistic images</li>
+                <li data-repo="siropkin/side-project-census"><span aria-hidden="true">🛠️ </span><strong><a href="https://srdkn.com/side-project-census/" target="_blank" rel="noopener">side project census</a></strong> — year-to-date census of r/SideProject: 90,758 side projects classified and counted — what people build, ship, and mostly launch to one upvote<span class="project-meta"></span></li>
+                <li data-repo="siropkin/offer-radar"><span aria-hidden="true">📡 </span><strong><a href="https://srdkn.com/offer-radar/" target="_blank" rel="noopener">offer radar</a></strong> — every recruiter pitch I've received, logged &amp; answered<span class="project-meta"></span></li>
+                <li data-repo="siropkin/chrome-bridge"><span aria-hidden="true">🌉 </span><strong><a href="https://github.com/siropkin/chrome-bridge" target="_blank" rel="noopener">chrome-bridge</a></strong> — let any AI agent drive your real logged-in Chrome — tabs, sessions, SSO — via one CLI and one extension, zero dependencies<span class="project-meta"></span></li>
+                <li data-repo="siropkin/claude-code-statusline"><span aria-hidden="true">✴️ </span><strong><a href="https://github.com/siropkin/claude-code-statusline" target="_blank" rel="noopener">claude-code-statusline</a></strong> — custom statusline for Claude Code CLI that shows account spending limits, session cost, context usage, model info, and git status<span class="project-meta"></span></li>
+                <li data-repo="siropkin/budi"><span aria-hidden="true">📊 </span><strong><a href="https://github.com/siropkin/budi" target="_blank" rel="noopener">budi</a></strong> — AI cost analytics for coding agents — know where your tokens and money go<span class="project-meta"></span></li>
+                <li data-repo="siropkin/dom-racer" data-store="cws:igmgkiihkoejjnojdhgpdieadccjgbap"><span aria-hidden="true">🏎️ </span><strong><a href="https://github.com/siropkin/dom-racer" target="_blank" rel="noopener">dom-racer</a></strong> — Chrome extension that turns any webpage into a tiny top-down arcade racer<span class="project-meta"></span></li>
+                <li data-repo="siropkin/kursor-vscode" data-store="vsc:siropkin.kursor"><span aria-hidden="true">⌨️ </span><strong><a href="https://github.com/siropkin/kursor-vscode" target="_blank" rel="noopener">kursor-vscode</a></strong> — VS Code extension: keyboard language indicator on your cursor<span class="project-meta"></span></li>
+            </ul>
+
+            <h2 class="project-year">2025</h2>
+            <ul class="projects-list">
+                <li data-repo="siropkin/verkadalizer"><span aria-hidden="true">🍕 </span><strong><a href="https://github.com/siropkin/verkadalizer" target="_blank" rel="noopener">verkadalizer</a></strong> — AI that turns text-based food menus into realistic images<span class="project-meta"></span></li>
+                <li data-repo="siropkin/ai-tech-task-solver-chrome-extension"><span aria-hidden="true">🧩 </span><strong><a href="https://github.com/siropkin/ai-tech-task-solver-chrome-extension" target="_blank" rel="noopener">ai-tech-task-solver-chrome-extension</a></strong> — Chrome extension using GPT-4 Vision &amp; Claude to solve coding challenges<span class="project-meta"></span></li>
+                <li><span aria-hidden="true">🗺️ </span><strong><a href="https://goodplaygroundmap.com" target="_blank" rel="noopener">ai-playground-map</a></strong> — find playgrounds for kids nearby, powered by Gemini AI<span class="project-meta"></span></li>
+            </ul>
+
+            <h2 class="project-year">2024</h2>
+            <ul class="projects-list">
+                <li data-repo="siropkin/robinhood-ai-trading-bot"><span aria-hidden="true">🤖 </span><strong><a href="https://github.com/siropkin/robinhood-ai-trading-bot" target="_blank" rel="noopener">robinhood-ai-trading-bot</a></strong> — simple AI-powered trading bot for Robinhood<span class="project-meta"></span></li>
+            </ul>
+
+            <h2 class="project-year">2023</h2>
+            <ul class="projects-list">
+                <li data-repo="siropkin/kursor" data-store="jb:22072"><span aria-hidden="true">⌨️ </span><strong><a href="https://github.com/siropkin/kursor" target="_blank" rel="noopener">kursor-intellij</a></strong> — IntelliJ plugin: color-coded keyboard language on your cursor<span class="project-meta"></span></li>
             </ul>
         </div>
     </section>
-</main>
 
 <footer>
-    <p>My digital coordinates:</p>
     <ul>
-        <li><a href="https://www.linkedin.com/in/ivanseredkin" target="_blank">LinkedIn</a></li>
-        <li><a href="https://github.com/siropkin" target="_blank">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/ivanseredkin" target="_blank" rel="noopener">LinkedIn</a></li>
+        <li><a href="https://github.com/siropkin" target="_blank" rel="noopener">GitHub</a></li>
         <li><a id="email" href="#">Email</a></li>
     </ul>
 </footer>
+</main>
 
-<script src="script.js"></script>
+<script src="script.js?v=14"></script>
 </body>
 </html>
