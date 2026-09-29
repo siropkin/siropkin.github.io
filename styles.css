@@ -490,9 +490,81 @@ main a:focus-visible {
         margin-top: var(--spacing-2xl) !important;
     }
 
-    #chart-flags,
+    /* Flags: a column on mobile, not a wrapped row — one shared left edge */
+    #chart-flags {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: var(--spacing-lg);
+    }
+
+    .flag-stat {
+        align-items: flex-start;
+    }
+
     #chart-cities {
         gap: var(--spacing-md);
+    }
+
+    /* Timeline on mobile: vertical bar — years left, city names right.
+       640px keeps the crowded recent years (2022→now) from touching;
+       tightest pair is ~5px clear, and it loosens as the current stint grows. */
+    .tl-vert {
+        display: flex;
+        gap: var(--spacing-sm);
+        height: 640px;
+    }
+
+    .tl-vyears,
+    .tl-vnames {
+        position: relative;
+    }
+
+    .tl-vyears {
+        flex: none;
+        width: 40px;
+    }
+
+    .tl-vyears .tl-year {
+        left: auto;
+        right: 0;
+        transform: translateY(-50%);
+    }
+
+    .tl-vyears .tl-year.first {
+        transform: none;
+    }
+
+    .tl-vert .tl-bar {
+        flex: none;
+        flex-direction: column;
+        width: 12px;
+        height: auto; /* stretch to .tl-vert's height (base rule pins 40px) */
+    }
+
+    .tl-vert .tl-seg {
+        min-height: 0;
+    }
+
+    .tl-vert .tl-seg:first-child {
+        border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    }
+
+    .tl-vert .tl-seg:last-child {
+        border-radius: 0 0 var(--radius-xl) var(--radius-xl);
+    }
+
+    .tl-vnames {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .tl-vname {
+        position: absolute;
+        left: 0;
+        transform: translateY(-50%);
+        font-weight: 500;
+        line-height: 1.15;
+        white-space: nowrap;
     }
 }
 
@@ -554,4 +626,17 @@ main a:focus-visible {
 #journey[hidden],
 #projects[hidden] {
     display: none !important;
+}
+
+/* Projects mobile spacing — must follow the base project rules (same
+   specificity, source order decides) or it silently loses to them */
+@media (max-width: 768px) {
+    .projects-list {
+        gap: var(--spacing-xl);
+    }
+
+    /* Year groups stay visibly ahead of the item gap */
+    .project-year {
+        margin-top: var(--spacing-2xl);
+    }
 }

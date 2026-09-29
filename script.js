@@ -774,6 +774,28 @@ function createMapApp(locationData) {
             return { loc, days, startPct };
         });
 
+        // Mobile: vertical bar — the horizontal one squeezes the last 5 years
+        // into unlabeled slivers. Years at boundaries (left), names at segment
+        // midpoints (right); single column, no collisions at 640px tall.
+        if (isMobile()) {
+            const bar = segs.map((s) => {
+                const { color } = recency(s.loc);
+                const endStr = s.loc.endDate ? DateUtils.format(s.loc.endDate) : 'Present';
+                const title = `${s.loc.city}, ${s.loc.country} · ${DateUtils.format(s.loc.startDate)} – ${endStr} (${DateUtils.formatDays(s.days)})`;
+                return `<div class="tl-seg" style="flex:${s.days} 1 0;background:${color}" title="${title}"></div>`;
+            }).join('');
+            // No trailing "now": 2025 sits 16px above the bar's end, they'd collide
+            const years = segs.map((s, i) =>
+                `<span class="tl-year${i === 0 ? ' first' : ''}" style="top:${s.startPct}%">${s.loc.startDate.getFullYear()}</span>`
+            ).join('');
+            const names = segs.map((s) => {
+                const midPct = s.startPct + (s.days / totalDays) * 50;
+                return `<span class="tl-vname" style="top:${midPct}%"><span aria-hidden="true">${flag(s.loc.country)}</span> ${s.loc.city}</span>`;
+            }).join('');
+            timelineEl.innerHTML = `<div class="tl-vert"><div class="tl-vyears">${years}</div><div class="tl-bar">${bar}</div><div class="tl-vnames">${names}</div></div>`;
+            return;
+        }
+
         const bar = segs.map((s) => {
             const { color } = recency(s.loc);
             const px = (s.days / totalDays) * width;
