@@ -710,13 +710,13 @@ function createMapApp(locationData) {
 
     // Recency shading — the same ramp the map points use (old = light, current = dark)
     const spanMs = now.getTime() - locations[0].startDate.getTime();
-    const ageInterpolator = ColorInterpolator.create(
-        CONFIG.COLORS.BG_INTERPOLATION.START,
-        CONFIG.COLORS.BG_INTERPOLATION.END,
-        0.5
-    );
+    // Ink for today, the page's light stone (#e7e5e4) for the oldest stint: ages are scaled to the
+    // oldest END date, or the first 20 years would sit at mid-grey and the ramp would never get light
+    const ageInterpolator = ColorInterpolator.create(CONFIG.COLORS.BG_INTERPOLATION.START, [231, 229, 228], 0.5);
+    const endAge = (loc) => (now.getTime() - (loc.endDate || now).getTime()) / spanMs;
+    const maxAge = Math.max(...locations.map(endAge));
     const recency = (loc) => {
-        const age = Math.max(0, Math.min(1, (now.getTime() - (loc.endDate || now).getTime()) / spanMs));
+        const age = Math.max(0, Math.min(1, endAge(loc) / maxAge));
         return { age, color: ageInterpolator(age) };
     };
 
@@ -765,7 +765,9 @@ function createMapApp(locationData) {
     const totalDays = DateUtils.getDurationDays(locations[0].startDate, now, now);
 
     const renderTimeline = () => {
-        const width = timelineEl.clientWidth;
+        // clientWidth counts the column's side padding — the bar only gets what is inside it
+        const cs = getComputedStyle(timelineEl);
+        const width = timelineEl.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
         let cumDays = 0;
         const segs = locations.map((loc) => {
             const days = daysLived(loc);
@@ -803,21 +805,28 @@ function createMapApp(locationData) {
             const title = `${s.loc.city}, ${s.loc.country} · ${DateUtils.format(s.loc.startDate)} – ${endStr} (${DateUtils.formatDays(s.days)})`;
             return `<div class="tl-seg ${textOnLight(color) ? 'on-light' : 'on-dark'}" style="flex:${s.days} 1 0;background:${color}" title="${title}">
                 ${px >= 22 ? `<span class="tl-flag" aria-hidden="true">${flag(s.loc.country)}</span>` : ''}
-                ${px >= 120 ? `<span class="tl-name">${s.loc.city}</span>` : ''}
+                ${px >= 96 ? `<span class="tl-name">${s.loc.city}</span>` : ''}
             </div>`;
         }).join('');
 
-        // Year marks at chapter boundaries, alternating two levels (endpoints only on narrow screens)
+        // Year marks at chapter boundaries, on one row; a mark drops to the second row only when
+        // it would touch the one before it (endpoints only on narrow screens)
         const showAll = width >= 600;
         const boundaries = [
             ...segs.map((s) => ({ pct: s.startPct, label: String(s.loc.startDate.getFullYear()) })),
             { pct: 100, label: 'now' }
         ];
+        let prevX = -Infinity;
+        let prevAlt = false;
         const years = boundaries.map((b, i) => {
             const isFirst = i === 0;
             const isLast = i === boundaries.length - 1;
             if (!showAll && !isFirst && !isLast) return '';
-            const cls = `tl-year${i % 2 ? ' alt' : ''}${isFirst ? ' first' : ''}${isLast ? ' last' : ''}`;
+            const x = (b.pct / 100) * width;
+            const alt = x - prevX < 40 && !prevAlt;
+            prevX = x;
+            prevAlt = alt;
+            const cls = `tl-year${alt ? ' alt' : ''}${isFirst ? ' first' : ''}${isLast ? ' last' : ''}`;
             return `<span class="${cls}" style="left:${b.pct}%">${b.label}</span>`;
         }).join('');
 
@@ -907,27 +916,37 @@ function createMapApp(locationData) {
         },
     };
 
+    // Featured names sized like the city list: ∝ sqrt(days with a commit)
+    const featured = [...document.querySelectorAll('.projects-list [data-days]')];
+    const maxDays = Math.max(...featured.map((li) => Number(li.dataset.days)));
+    featured.forEach((li) => li.style.setProperty('--s', Math.sqrt(li.dataset.days / maxDays).toFixed(3)));
+
+    // A number shows only when it is proof: "★ 0" or "8 users" reads as "nobody uses this"
+    const MIN_PROOF = 10;
+    const count = (v) => parseFloat(String(v).replace(/,/g, '')) * (/k$/i.test(v) ? 1e3 : /m$/i.test(v) ? 1e6 : 1);
+
     document.querySelectorAll('.projects-list [data-repo], .projects-list [data-store]').forEach(async (li) => {
         const parts = [];
-        if (li.dataset.repo) {
-            const stars = await cached(`gh:stars:${li.dataset.repo}`, async () => {
-                const d = await fetchJson(`https://api.github.com/repos/${li.dataset.repo}`);
-                return d ? Number(d.stargazers_count) : null;
-            }).catch(() => null);
-            if (stars != null) parts.push(`★ ${stars}`); // thin space — full space reads too wide in mono
-        }
+        // Installs and downloads say more than stars: stars only when there is no store number
         if (li.dataset.store) {
             const [kind, id] = li.dataset.store.split(':');
             const store = STORES[kind];
             if (store) {
                 const value = await cached(`store:${kind}:${id}`, () => store.load(id)).catch(() => null);
-                if (value) parts.push(`${value} ${store.label}`);
+                if (value && count(value) >= MIN_PROOF) parts.push(`${value} ${store.label}`);
             }
+        }
+        if (!parts.length && li.dataset.repo) {
+            const stars = await cached(`gh:stars:${li.dataset.repo}`, async () => {
+                const d = await fetchJson(`https://api.github.com/repos/${li.dataset.repo}`);
+                return d ? Number(d.stargazers_count) : null;
+            }).catch(() => null);
+            if (stars >= MIN_PROOF) parts.push(`★ ${stars}`); // thin space — full space reads too wide in mono
         }
         const meta = li.querySelector('.project-meta');
         if (meta && parts.length) {
-            // Built with DOM nodes, not innerHTML: store values are remote strings
-            meta.textContent = '';
+            // Built with DOM nodes, not innerHTML: store values are remote strings.
+            // Appended: a featured row's meta already holds its days
             parts.forEach((p) => {
                 const sep = document.createElement('span');
                 sep.className = 'sep';

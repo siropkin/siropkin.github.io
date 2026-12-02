@@ -77,7 +77,7 @@
     <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js" crossorigin="anonymous"></script>
 
     <!-- Styles -->
-    <link rel="stylesheet" href="styles.css?v=11">
+    <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
 <header>
@@ -89,6 +89,8 @@
 </header>
 
 <main>
+    <p class="bio">I'm a frontend engineer in the Bay Area. By day I lead the frontend of Verkada Sound Systems; on nights and weekends I build <a href="#projects">small tools and data pieces</a> — browser extensions, IDE plugins, CLIs for AI agents — whatever scratches the itch. More on <a href="https://github.com/siropkin" target="_blank" rel="me noopener">GitHub</a> and <a href="https://www.linkedin.com/in/ivanseredkin" target="_blank" rel="me noopener">LinkedIn</a>.</p>
+
     <section id="journey">
         <p class="view-intro">And this is where I lived most:</p>
         <div id="chart-flags" role="img" aria-label="Time lived in each country, shown as scaled flags"></div>
@@ -113,15 +115,41 @@
     <section id="projects" hidden>
         <p class="view-intro">And this is what keeps me fresh:</p>
         <div id="projects-scroll">
+            <!-- Featured: name size = sqrt(days with a commit), like the city list. data-days is read by
+                 `gh api "repos/siropkin/<repo>/commits?author=siropkin&per_page=100" --paginate --jq '.[].commit.author.date[:10]' | sort -u | wc -l` -->
+            <ul class="projects-list featured">
+                <li data-days="34" data-repo="siropkin/chrome-bridge" data-store="cws:kmhjlnokjigmnimgjjmiahlinjbcebkg">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🌉 </span><a href="https://github.com/siropkin/chrome-bridge" target="_blank" rel="noopener">chrome-bridge</a></span><span class="project-meta"><span title="days with a commit">34 days</span></span></div>
+                    <p>let any AI agent drive your real logged-in Chrome — tabs, sessions, SSO — via one CLI and one extension, zero dependencies</p>
+                </li>
+                <li data-days="32" data-repo="siropkin/kursor" data-store="jb:22072">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">⌨️ </span><a href="https://github.com/siropkin/kursor" target="_blank" rel="noopener">kursor</a></span><span class="project-meta"><span title="days with a commit">32 days</span></span></div>
+                    <p>keyboard language indicator on your cursor, for <a href="https://github.com/siropkin/kursor" target="_blank" rel="noopener">IntelliJ</a> and <a href="https://github.com/siropkin/kursor-vscode" target="_blank" rel="noopener">VS Code</a></p>
+                </li>
+                <li data-days="20" data-repo="siropkin/offer-radar">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">📡 </span><a href="https://srdkn.com/offer-radar/" target="_blank" rel="noopener">offer radar</a></span><span class="project-meta"><span title="days with a commit">20 days</span></span></div>
+                    <p>every recruiter pitch I've received, logged &amp; answered</p>
+                </li>
+                <li data-days="17" data-repo="siropkin/robinhood-ai-trading-bot">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🤖 </span><a href="https://github.com/siropkin/robinhood-ai-trading-bot" target="_blank" rel="noopener">robinhood-ai-trading-bot</a></span><span class="project-meta"><span title="days with a commit">17 days</span></span></div>
+                    <p>simple AI-powered trading bot for Robinhood</p>
+                </li>
+                <li data-days="6" data-repo="siropkin/dom-racer" data-store="cws:igmgkiihkoejjnojdhgpdieadccjgbap">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🏎️ </span><a href="https://github.com/siropkin/dom-racer" target="_blank" rel="noopener">dom-racer</a></span><span class="project-meta"><span title="days with a commit">6 days</span></span></div>
+                    <p>Chrome extension that turns any webpage into a tiny top-down arcade racer</p>
+                </li>
+                <li data-days="3" data-repo="siropkin/side-project-census">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🛠️ </span><a href="https://srdkn.com/side-project-census/" target="_blank" rel="noopener">side project census</a></span><span class="project-meta"><span title="days with a commit">3 days</span></span></div>
+                    <p>year-to-date census of r/SideProject: 90,758 side projects classified and counted — what people build, ship, and mostly launch to one upvote</p>
+                </li>
+            </ul>
+
+            <p class="chart-caption">…and the rest:</p>
+
             <h2 class="project-year">2026</h2>
             <ul class="projects-list">
                 <li data-repo="siropkin/secret-encounters"><span aria-hidden="true">🤫 </span><strong><a href="https://srdkn.com/secret-encounters/" target="_blank" rel="noopener">secret encounters</a></strong> — a year of r/Affairs in numbers: 125,668 anonymous posts distilled into a vintage interactive infographic — who looks for whom, and why<span class="project-meta"></span></li>
-                <li data-repo="siropkin/side-project-census"><span aria-hidden="true">🛠️ </span><strong><a href="https://srdkn.com/side-project-census/" target="_blank" rel="noopener">side project census</a></strong> — year-to-date census of r/SideProject: 90,758 side projects classified and counted — what people build, ship, and mostly launch to one upvote<span class="project-meta"></span></li>
-                <li data-repo="siropkin/offer-radar"><span aria-hidden="true">📡 </span><strong><a href="https://srdkn.com/offer-radar/" target="_blank" rel="noopener">offer radar</a></strong> — every recruiter pitch I've received, logged &amp; answered<span class="project-meta"></span></li>
-                <li data-repo="siropkin/chrome-bridge"><span aria-hidden="true">🌉 </span><strong><a href="https://github.com/siropkin/chrome-bridge" target="_blank" rel="noopener">chrome-bridge</a></strong> — let any AI agent drive your real logged-in Chrome — tabs, sessions, SSO — via one CLI and one extension, zero dependencies<span class="project-meta"></span></li>
                 <li data-repo="siropkin/claude-code-statusline"><span aria-hidden="true">✴️ </span><strong><a href="https://github.com/siropkin/claude-code-statusline" target="_blank" rel="noopener">claude-code-statusline</a></strong> — custom statusline for Claude Code CLI that shows account spending limits, session cost, context usage, model info, and git status<span class="project-meta"></span></li>
-                <li data-repo="siropkin/dom-racer" data-store="cws:igmgkiihkoejjnojdhgpdieadccjgbap"><span aria-hidden="true">🏎️ </span><strong><a href="https://github.com/siropkin/dom-racer" target="_blank" rel="noopener">dom-racer</a></strong> — Chrome extension that turns any webpage into a tiny top-down arcade racer<span class="project-meta"></span></li>
-                <li data-repo="siropkin/kursor-vscode" data-store="vsc:siropkin.kursor"><span aria-hidden="true">⌨️ </span><strong><a href="https://github.com/siropkin/kursor-vscode" target="_blank" rel="noopener">kursor-vscode</a></strong> — VS Code extension: keyboard language indicator on your cursor<span class="project-meta"></span></li>
             </ul>
 
             <h2 class="project-year">2025</h2>
@@ -129,16 +157,6 @@
                 <li data-repo="siropkin/verkadalizer"><span aria-hidden="true">🍕 </span><strong><a href="https://github.com/siropkin/verkadalizer" target="_blank" rel="noopener">verkadalizer</a></strong> — AI that turns text-based food menus into realistic images<span class="project-meta"></span></li>
                 <li data-repo="siropkin/ai-tech-task-solver-chrome-extension"><span aria-hidden="true">🧩 </span><strong><a href="https://github.com/siropkin/ai-tech-task-solver-chrome-extension" target="_blank" rel="noopener">ai-tech-task-solver-chrome-extension</a></strong> — Chrome extension using GPT-4 Vision &amp; Claude to solve coding challenges<span class="project-meta"></span></li>
                 <li><span aria-hidden="true">🗺️ </span><strong><a href="https://goodplaygroundmap.com" target="_blank" rel="noopener">ai-playground-map</a></strong> — find playgrounds for kids nearby, powered by Gemini AI<span class="project-meta"></span></li>
-            </ul>
-
-            <h2 class="project-year">2024</h2>
-            <ul class="projects-list">
-                <li data-repo="siropkin/robinhood-ai-trading-bot"><span aria-hidden="true">🤖 </span><strong><a href="https://github.com/siropkin/robinhood-ai-trading-bot" target="_blank" rel="noopener">robinhood-ai-trading-bot</a></strong> — simple AI-powered trading bot for Robinhood<span class="project-meta"></span></li>
-            </ul>
-
-            <h2 class="project-year">2023</h2>
-            <ul class="projects-list">
-                <li data-repo="siropkin/kursor" data-store="jb:22072"><span aria-hidden="true">⌨️ </span><strong><a href="https://github.com/siropkin/kursor" target="_blank" rel="noopener">kursor-intellij</a></strong> — IntelliJ plugin: color-coded keyboard language on your cursor<span class="project-meta"></span></li>
             </ul>
         </div>
     </section>
@@ -152,6 +170,6 @@
 </footer>
 </main>
 
-<script src="script.js?v=15"></script>
+<script src="script.js?v=16"></script>
 </body>
 </html>
