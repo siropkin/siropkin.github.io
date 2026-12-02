@@ -3,21 +3,63 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="description" content="Ivan Seredkin's journey around the world">
+    <meta name="description" content="Frontend engineer in the Bay Area. Lead frontend for Verkada Sound Systems by day, small tools on nights and weekends. Where I lived and what I build.">
     <title>Ivan Seredkin</title>
+    <link rel="canonical" href="https://srdkn.com/">
 
-    <!-- Social Media Preview Meta Tags -->
-    <meta property="og:title" content="Ivan Seredkin's Journey">
-    <meta property="og:description" content="Explore Ivan's journey around the world">
-    <meta property="og:image" content="https://siropkin.github.io/preview.png">
-    <meta property="og:url" content="https://siropkin.github.io/">
+    <!-- Social preview: X falls back to og:* for title, description and image -->
+    <meta property="og:site_name" content="Ivan Seredkin">
+    <meta property="og:title" content="Ivan Seredkin">
+    <meta property="og:description" content="Frontend engineer in the Bay Area. Lead frontend for Verkada Sound Systems by day, small tools on nights and weekends. Where I lived and what I build.">
+    <meta property="og:image" content="https://srdkn.com/preview.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Hi! I'm Ivan. And this is where I lived most: three flags sized by time lived in each country">
+    <meta property="og:url" content="https://srdkn.com/">
     <meta property="og:type" content="website">
-
-    <!-- Twitter Card Tags -->
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Ivan Seredkin's Journey">
-    <meta name="twitter:description" content="Explore Ivan's journey around the world">
-    <meta name="twitter:image" content="https://siropkin.github.io/preview.png">
+
+    <!-- Who this page is about, for search engines -->
+    <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://srdkn.com/#website",
+      "name": "Ivan Seredkin",
+      "url": "https://srdkn.com/"
+    },
+    {
+      "@type": "ProfilePage",
+      "@id": "https://srdkn.com/#profile",
+      "url": "https://srdkn.com/",
+      "isPartOf": {
+        "@id": "https://srdkn.com/#website"
+      },
+      "mainEntity": {
+        "@type": "Person",
+        "@id": "https://srdkn.com/#ivan",
+        "name": "Ivan Seredkin",
+        "alternateName": "siropkin",
+        "description": "Frontend engineer in the Bay Area. Lead frontend for Verkada Sound Systems by day, small tools on nights and weekends. Where I lived and what I build.",
+        "jobTitle": "Frontend Engineer",
+        "worksFor": {
+          "@type": "Organization",
+          "name": "Verkada",
+          "url": "https://www.verkada.com/"
+        },
+        "image": "https://avatars.githubusercontent.com/u/39134915?v=4",
+        "url": "https://srdkn.com/",
+        "sameAs": [
+          "https://github.com/siropkin",
+          "https://www.linkedin.com/in/ivanseredkin"
+        ]
+      }
+    }
+  ]
+}
+    </script>
 
     <link rel="icon" type="image/x-icon" href="favicon.ico">
 
@@ -103,8 +145,8 @@
 
 <footer>
     <ul>
-        <li><a href="https://www.linkedin.com/in/ivanseredkin" target="_blank" rel="noopener">LinkedIn</a></li>
-        <li><a href="https://github.com/siropkin" target="_blank" rel="noopener">GitHub</a></li>
+        <li><a href="https://www.linkedin.com/in/ivanseredkin" target="_blank" rel="me noopener">LinkedIn</a></li>
+        <li><a href="https://github.com/siropkin" target="_blank" rel="me noopener">GitHub</a></li>
         <li><a id="email" href="#">Email</a></li>
     </ul>
 </footer>

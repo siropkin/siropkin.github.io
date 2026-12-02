@@ -1,8 +1,19 @@
 # Hi, I'm Ivan 👋
 
-### And this is my journey around the world:
+### And this is the source of my site, [srdkn.com](https://srdkn.com):
 
-<img src="preview.png" alt="Map"/>
+<img src="preview.png" alt="The first screen of srdkn.com: three flags sized by the time I lived in each country"/>
+
+It has two views:
+
+- **journey**: where I lived, as flags, cities, a timeline and a map
+- **projects**: what keeps me fresh
+
+Plain HTML, CSS and JavaScript, with D3 for the charts and the map. No build step:
+
+```
+python3 -m http.server
+```
 
 ### My digital coordinates:
 
