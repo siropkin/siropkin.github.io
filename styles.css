@@ -668,6 +668,13 @@ main a:focus-visible {
     margin-top: 0;
 }
 
+/* A direct link to /#projects or /#writing: the browser scrolls to the section with that id and hides the
+   greeting and the bio. With this margin its target is above the top, so the page stays at the start */
+#projects,
+#writing {
+    scroll-margin-top: 100vh;
+}
+
 #journey[hidden],
 #projects[hidden],
 #writing[hidden] {
