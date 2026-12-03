@@ -656,16 +656,20 @@ function createMapApp(locationData) {
 }
 
 // ========================================================================
-// VIEW SWITCHER: journey <-> projects (header nav)
+// VIEW SWITCHER: journey / projects / writing (header nav)
 // ========================================================================
 (function initViewSwitcher() {
     const views = {
         journey: document.getElementById('journey'),
-        projects: document.getElementById('projects')
+        projects: document.getElementById('projects'),
+        writing: document.getElementById('writing')
     };
     const buttons = document.querySelectorAll('#view-nav button');
 
-    const viewFromHash = () => (location.hash === '#projects' ? 'projects' : 'journey');
+    const viewFromHash = () => {
+        const name = location.hash.slice(1);
+        return Object.hasOwn(views, name) ? name : 'journey';
+    };
     let currentView = null;
 
     function setView(name, push = true) {
@@ -675,10 +679,9 @@ function createMapApp(locationData) {
         buttons.forEach((btn) => {
             btn.setAttribute('aria-pressed', String(btn.dataset.view === name));
         });
-        document.body.classList.toggle('night', name === 'projects');
         document.querySelector('main').scrollTop = 0;
         if (push && name !== currentView) {
-            const url = location.pathname + location.search + (name === 'projects' ? '#projects' : '');
+            const url = location.pathname + location.search + (name === 'journey' ? '' : '#' + name);
             history.pushState(null, '', url);
         }
         currentView = name;
@@ -916,10 +919,14 @@ function createMapApp(locationData) {
         },
     };
 
-    // Featured names sized like the city list: ∝ sqrt(days with a commit)
-    const featured = [...document.querySelectorAll('.projects-list [data-days]')];
-    const maxDays = Math.max(...featured.map((li) => Number(li.dataset.days)));
-    featured.forEach((li) => li.style.setProperty('--s', Math.sqrt(li.dataset.days / maxDays).toFixed(3)));
+    // Featured names sized like the city list: ∝ sqrt of the row's number, within its own list
+    // (projects: days with a commit; writing: likes)
+    document.querySelectorAll('.projects-list.featured').forEach((list) => {
+        const rows = [...list.querySelectorAll('[data-days], [data-likes]')];
+        const size = (li) => Number(li.dataset.days || li.dataset.likes);
+        const max = Math.max(...rows.map(size));
+        rows.forEach((li) => li.style.setProperty('--s', Math.sqrt(size(li) / max).toFixed(3)));
+    });
 
     // A number shows only when it is proof: "★ 0" or "8 users" reads as "nobody uses this"
     const MIN_PROOF = 10;

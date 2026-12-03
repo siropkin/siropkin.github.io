@@ -77,7 +77,7 @@
     <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js" crossorigin="anonymous"></script>
 
     <!-- Styles -->
-    <link rel="stylesheet" href="styles.css?v=12">
+    <link rel="stylesheet" href="styles.css?v=13">
 </head>
 <body>
 <header>
@@ -85,11 +85,13 @@
     <nav id="view-nav" aria-label="Sections">
         <button type="button" data-view="journey" aria-pressed="true">journey</button>
         <button type="button" data-view="projects" aria-pressed="false">projects</button>
+        <button type="button" data-view="writing" aria-pressed="false">writing</button>
     </nav>
 </header>
 
 <main>
-    <p class="bio">I'm a frontend engineer in the Bay Area. By day I lead the frontend of Verkada Sound Systems; on nights and weekends I build <a href="#projects">small tools and data pieces</a> — browser extensions, IDE plugins, CLIs for AI agents — whatever scratches the itch. More on <a href="https://github.com/siropkin" target="_blank" rel="me noopener">GitHub</a> and <a href="https://www.linkedin.com/in/ivanseredkin" target="_blank" rel="me noopener">LinkedIn</a>.</p>
+    <p class="bio bio-caption">This is what I do:</p>
+    <p class="bio">I'm a frontend engineer in the Bay Area. At work I lead the frontend of Verkada Sound Systems. After work I build <a href="#projects">small things</a>: browser extensions, IDE plugins, CLIs for AI agents, data projects. Sometimes I <a href="#writing">write about them</a>.</p>
 
     <section id="journey">
         <p class="view-intro">And this is where I lived most:</p>
@@ -161,6 +163,41 @@
         </div>
     </section>
 
+    <section id="writing" hidden>
+        <p class="view-intro">And this is what people liked:</p>
+        <div id="writing-scroll">
+            <!-- Name size = sqrt(likes), like the projects: upvotes on Reddit, reactions on LinkedIn, read on 2026-12-02.
+                 One row per piece: no cross-posts, no removed posts. Every row opens the post where it was posted.
+                 LinkedIn posts have no titles: theirs are a phrase from the post. -->
+            <ul class="projects-list featured">
+                <li data-likes="75">
+                    <div class="project-line"><span class="project-name"><a href="https://www.reddit.com/r/washingtondc/comments/1kh4k0v/i_built_a_map_of_all_the_best_playgrounds_in_the/" target="_blank" rel="noopener">🛝 I built a map of all the best playgrounds in the DMV area - free to use!</a></span></div>
+                    <p class="project-meta"><span title="upvotes on Reddit">75 upvotes</span> · r/washingtondc · <time datetime="2025-05-07">May 7, 2025</time></p>
+                </li>
+                <li data-likes="62">
+                    <div class="project-line"><span class="project-name"><a href="https://www.reddit.com/r/SideProject/comments/1wfoj1r/nobody_asked_for_this_but_this_is_what_a_side/" target="_blank" rel="noopener">Nobody asked for this, but this is what a side project looks like in 2026</a></span></div>
+                    <p class="project-meta"><span title="upvotes on Reddit">62 upvotes</span> · r/SideProject · <time datetime="2026-09-13">Sep 13, 2026</time></p>
+                </li>
+                <li data-likes="39">
+                    <div class="project-line"><span class="project-name"><a href="https://www.reddit.com/r/dataisbeautiful/comments/1wzgwx3/oc_secret_encounters_a_look_at_public_posts_on/" target="_blank" rel="noopener">[OC] Secret Encounters: a look at public posts on r/Affairs</a></span></div>
+                    <p class="project-meta"><span title="upvotes on Reddit">39 upvotes</span> · r/dataisbeautiful · <time datetime="2026-10-06">Oct 6, 2026</time></p>
+                </li>
+                <li data-likes="25">
+                    <div class="project-line"><span class="project-name"><a href="https://www.linkedin.com/feed/update/urn:li:activity:7457456801253449728/" target="_blank" rel="noopener">Building the app is the easy part now</a></span></div>
+                    <p class="project-meta"><span title="reactions on LinkedIn">25 reactions</span> · LinkedIn · <time datetime="2026-05-05">May 5, 2026</time></p>
+                </li>
+                <li data-likes="21">
+                    <div class="project-line"><span class="project-name"><a href="https://www.linkedin.com/feed/update/urn:li:activity:7505348145472516098/" target="_blank" rel="noopener">Remote is dead? You decide.</a></span></div>
+                    <p class="project-meta"><span title="reactions on LinkedIn">21 reactions</span> · LinkedIn · <time datetime="2026-09-14">Sep 14, 2026</time></p>
+                </li>
+                <li data-likes="13">
+                    <div class="project-line"><span class="project-name"><a href="https://www.linkedin.com/feed/update/urn:li:activity:7502502363920912384/" target="_blank" rel="noopener">Real tabs, real sessions</a></span></div>
+                    <p class="project-meta"><span title="reactions on LinkedIn">13 reactions</span> · LinkedIn · <time datetime="2026-09-06">Sep 6, 2026</time></p>
+                </li>
+            </ul>
+        </div>
+    </section>
+
 <footer>
     <ul>
         <li><a href="https://www.linkedin.com/in/ivanseredkin" target="_blank" rel="me noopener">LinkedIn</a></li>
@@ -170,6 +207,6 @@
 </footer>
 </main>
 
-<script src="script.js?v=16"></script>
+<script src="script.js?v=17"></script>
 </body>
 </html>

@@ -4,10 +4,11 @@
 
 <img src="preview.png" alt="The first screen of srdkn.com: three flags sized by the time I lived in each country"/>
 
-It has two views:
+It has three views:
 
 - **journey**: where I lived, as flags, cities, a timeline and a map
 - **projects**: what keeps me fresh
+- **writing**: what people liked, on Reddit and LinkedIn
 
 Plain HTML, CSS and JavaScript, with D3 for the charts and the map. No build step:
 

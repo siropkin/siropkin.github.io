@@ -22,7 +22,6 @@
 
     /* Transitions */
     --transition-base: 0.2s ease;
-    --transition-slow: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
 
     /* Spacing - Consistent 4px base scale */
     --spacing-2xs: 4px;
@@ -62,20 +61,6 @@
 }
 
 body {
-    transition: background-color var(--transition-slow), color var(--transition-slow);
-}
-
-/* Night mode — projects view: "what I do at nights and weekends" */
-body.night {
-    --color-bg: #0c0a09;
-    --color-surface: #1c1917;
-    --color-text: #f5f5f4;
-    --color-text-muted: #a8a29e;
-    --color-border: #292524;
-    --color-accent: #f5f5f4;
-}
-
-body {
     font-family: var(--font-sans);
     font-weight: 400;
     font-size: var(--font-size-base);
@@ -94,7 +79,7 @@ body {
 
 /* Everything except the full-bleed map sits in one centred column. Padding, not
    max-width + auto margins: the captions set their own margins with !important */
-header, footer, .bio, #journey > *:not(#map-wrapper), #projects > * {
+header, footer, .bio, #journey > *:not(#map-wrapper), #projects > *, #writing > * {
     padding-left: max(var(--gutter), calc((100% - var(--column)) / 2));
     padding-right: max(var(--gutter), calc((100% - var(--column)) / 2));
 }
@@ -187,6 +172,11 @@ main {
     margin: 0 0 var(--spacing-2xl) 0;
     /* about 80 characters a line: the right padding grows to keep the text 560px wide */
     padding-right: max(var(--gutter), calc((100% - var(--column)) / 2 + var(--column) - 560px));
+}
+
+/* The bio's own caption, in the captions' voice: "This is what I do:" … "And this is where I lived most:" */
+.bio-caption {
+    margin-bottom: var(--spacing-md);
 }
 
 /* ========================================
@@ -582,7 +572,7 @@ main a:focus-visible {
 }
 
 /* Projects view */
-#projects {
+#projects, #writing {
     flex: none;
     display: flex;
     flex-direction: column;
@@ -679,7 +669,8 @@ main a:focus-visible {
 }
 
 #journey[hidden],
-#projects[hidden] {
+#projects[hidden],
+#writing[hidden] {
     display: none !important;
 }
 
@@ -711,5 +702,25 @@ main a:focus-visible {
     .projects-list.featured .project-meta {
         margin: var(--spacing-xs) 0 0 0;
         flex-basis: 100%;
+    }
+}
+
+/* Writing view on the home page: a title's size is its likes (font size ∝ sqrt, --s from script.js),
+   with the text size as the floor. Titles are sentences, so they get a text leading */
+#writing .project-name {
+    font-size: max(var(--font-size-base), calc(34px * var(--s, 1)));
+    line-height: 1.25;
+}
+
+@media (max-width: 768px) {
+    /* Three pills do not fit beside the greeting on a phone: keep the second row close to it */
+    header {
+        row-gap: var(--spacing-xs);
+        margin-bottom: var(--spacing-md);
+    }
+
+    /* A sentence at 34px takes four lines on a phone: the projects' phone range instead */
+    #writing .project-name {
+        font-size: calc(15px + 13px * var(--s, 0));
     }
 }
