@@ -1,3 +1,18 @@
+/* Latin subsets, served from here (licenses beside the files) */
+@font-face {
+    font-family: 'DM Sans';
+    font-weight: 400 700;
+    font-display: swap;
+    src: url(fonts/dm-sans.woff2) format('woff2');
+}
+
+@font-face {
+    font-family: 'Space Mono';
+    font-weight: 400;
+    font-display: swap;
+    src: url(fonts/space-mono.woff2) format('woff2');
+}
+
 :root {
     /* Typography */
     --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -16,6 +31,7 @@
     --color-text-muted: #78716c;
     --color-border: #e7e5e4;
     --color-accent: #1c1917;
+    --color-underline: #a8a29e;
 
     /* Shadows */
     --shadow-md: 0 2px 8px rgba(0, 0, 0, 0.1);
@@ -69,10 +85,8 @@ body {
     background-color: var(--color-bg);
     color: var(--color-text);
     margin: 0;
-    padding: var(--spacing-lg) 0; /* side padding lives on content, so the map can span full width */
-    height: 100vh;  /* Fallback for older browsers */
-    height: 100dvh; /* Dynamic viewport height for modern browsers */
-    overflow: hidden;
+    min-height: 100vh;  /* Fallback for older browsers */
+    min-height: 100dvh; /* Dynamic viewport height for modern browsers */
     display: flex;
     flex-direction: column;
 }
@@ -91,8 +105,14 @@ h1 {
     margin: 0 0 var(--spacing-xs) 0;
 }
 
+/* Stays on screen: the views are always one click away */
 header {
-    margin-bottom: var(--spacing-sm);
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--color-bg);
+    padding-top: var(--spacing-lg);
+    padding-bottom: var(--spacing-sm);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -104,42 +124,41 @@ header h1 {
     margin: 0;
 }
 
-/* View nav: journey / projects split */
+/* View nav: journey / projects / writing */
 #view-nav {
     display: flex;
     gap: var(--spacing-xs);
 }
 
-#view-nav button {
+#view-nav a {
     font-family: var(--font-mono);
     font-size: var(--font-size-sm);
-    background: none;
-    border: 1px solid transparent;
+    line-height: normal;
+    text-decoration: none;
     border-radius: var(--radius-xl);
     color: var(--color-text-muted);
-    padding: var(--spacing-2xs) var(--spacing-sm);
-    cursor: pointer;
+    padding: 5px 13px;
     transition: color var(--transition-base), background-color var(--transition-base);
     position: relative;
 }
 
 /* 44px tap area without a bigger pill */
-#view-nav button::before {
+#view-nav a::before {
     content: '';
     position: absolute;
     inset: -10px 0;
 }
 
-#view-nav button:hover {
+#view-nav a:hover {
     color: var(--color-text);
 }
 
-#view-nav button[aria-pressed="true"] {
+#view-nav a[aria-current] {
     background: var(--color-accent);
     color: var(--color-surface);
 }
 
-#view-nav button:focus-visible {
+#view-nav a:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 2px;
 }
@@ -148,8 +167,6 @@ main {
     flex: 1;
     display: flex;
     flex-direction: column;
-    min-height: 0;
-    overflow-y: auto; /* the page scroller — footer rides at the end of the content */
 }
 
 #journey {
@@ -189,12 +206,23 @@ main {
     margin: var(--spacing-3xl) 0 var(--spacing-md) 0 !important;
 }
 
+/* Point at a place in any chart: the others step back in all of them */
+[data-places] {
+    cursor: pointer;
+    transition: opacity var(--transition-base);
+}
+
+[data-places].is-dim {
+    opacity: 0.2;
+}
+
 /* Flags: emoji scaled by time lived */
 #chart-flags {
     display: flex;
     align-items: flex-end;
     gap: clamp(var(--spacing-xs), 3vw, var(--spacing-lg));
     flex-wrap: wrap;
+    margin-top: calc(-1 * var(--spacing-lg)); /* the biggest emoji's blank top */
 }
 
 .flag-stat {
@@ -205,7 +233,8 @@ main {
 
 .flag-emoji {
     line-height: 1;
-    margin-bottom: var(--spacing-xs);
+    transform: translateY(0.235em); /* the emoji's own blank bottom grows with its size: put all on one line */
+    margin-bottom: var(--spacing-sm);
 }
 
 .flag-name {
@@ -302,6 +331,14 @@ main {
 }
 
 .city-row {
+    font: inherit;
+    letter-spacing: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    padding: 0;
+    width: 100%;
     display: flex;
     align-items: baseline;
     gap: var(--spacing-sm);
@@ -328,8 +365,9 @@ main {
 }
 
 footer {
-    margin-top: auto; /* end of the scrollable content (glued to the bottom when content is short) */
+    margin-top: auto; /* glued to the bottom when the content is short */
     padding-top: var(--spacing-2xl);
+    padding-bottom: var(--spacing-lg);
     flex-shrink: 0;
 }
 
@@ -352,20 +390,18 @@ footer li + li::before {
     color: var(--color-text-muted);
 }
 
-footer a,
-.bio a,
-.projects-list.featured p a {
+a {
     color: var(--color-text);
-    text-decoration: none;
-    border-bottom: 1px solid #a8a29e;
-    transition: border-color var(--transition-base);
+    text-decoration: underline;
+    text-decoration-color: var(--color-underline);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.3em;
+    transition: text-decoration-color var(--transition-base);
 }
 
-.bio a:hover,
-.projects-list.featured p a:hover,
-footer a:hover,
+a:hover,
 footer a:focus {
-    border-bottom-color: var(--color-text);
+    text-decoration-color: var(--color-text);
 }
 
 footer a:focus {
@@ -382,7 +418,7 @@ main a:focus-visible {
 }
 
 #tooltip {
-    position: absolute;
+    position: fixed;
     display: none;
     background: var(--color-surface);
     border: 1px solid var(--color-border);
@@ -390,7 +426,7 @@ main a:focus-visible {
     box-shadow: var(--shadow-md);
     padding: var(--spacing-sm);
     pointer-events: none;
-    z-index: 100;
+    z-index: var(--z-tooltip);
     line-height: 1.5;
     max-width: 250px;
 }
@@ -423,22 +459,24 @@ main a:focus-visible {
     pointer-events: none;
 }
 
-.map-overlay-btn {
-    transition: opacity var(--transition-base);
+#map {
+    width: 100%;
+    height: 100%;
 }
 
-.map-overlay-btn:focus {
-    outline: 2px solid var(--color-accent);
-    outline-offset: 0;
+.map-overlay-btn {
+    position: absolute;
+    border: 0;
     border-radius: var(--radius-full);
+    background: transparent;
+    padding: 0;
+    pointer-events: auto;
 }
 
 .map-overlay-btn:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 0;
 }
-
-/* Screen reader text uses .sr-only utility class */
 
 /* Pulsing animation for current position */
 @keyframes pulse-ring {
@@ -470,42 +508,26 @@ main a:focus-visible {
     }
 }
 
-.map-overlay-btn.is-selected::after {
-    content: '';
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    bottom: -4px;
-    left: -4px;
-    border: 2px solid rgba(28, 25, 23, 0.65);
-    border-radius: var(--radius-full);
-    pointer-events: none;
-}
-
 @media (max-width: 768px) {
     :root {
         --gutter: var(--spacing-md);
-    }
-
-    body {
-        padding: var(--spacing-md) 0;
     }
 
     h1 {
         font-size: var(--font-size-lg);
     }
 
+    /* "36 years" over "5 months": side by side two countries read as one line */
+    .flag-days span {
+        display: block;
+    }
 
     #map-wrapper {
-        height: 52vh;
+        height: max(280px, 72vw); /* the width sets the scale: more height only adds sea and Antarctica */
     }
 
     .chart-caption {
         margin-top: var(--spacing-2xl) !important;
-    }
-
-    #chart-cities {
-        gap: var(--spacing-md);
     }
 
     /* Timeline on mobile: vertical bar — years left, city names right.
@@ -587,17 +609,6 @@ main a:focus-visible {
     gap: var(--spacing-sm);
 }
 
-.projects-list a {
-    color: var(--color-text);
-    text-decoration: none;
-    border-bottom: 1px solid var(--color-border);
-    transition: border-color var(--transition-base);
-}
-
-.projects-list a:hover {
-    border-color: var(--color-text);
-}
-
 /* Names at 500 — same as journey's country/city names, not browser-bold */
 .projects-list strong {
     font-weight: 500;
@@ -639,11 +650,33 @@ main a:focus-visible {
 }
 
 .projects-list.featured p {
-    margin: var(--spacing-2xs) 0 0 0;
+    margin: var(--spacing-xs) 0 0 0;
 }
 
-.project-name a {
-    border-bottom-color: #a8a29e;
+/* When: a row per project, a dot per month, dot area = days with a commit */
+#chart-commits {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    column-gap: var(--spacing-lg);
+    row-gap: var(--spacing-sm);
+    align-items: center;
+}
+
+.commits-name {
+    font-weight: 500;
+    line-height: 1.15;
+}
+
+#chart-commits svg {
+    display: block;
+    width: 100%;
+    fill: var(--color-text);
+}
+
+.commits-years {
+    grid-column: 2;
+    position: relative;
+    height: var(--spacing-md);
 }
 
 /* The rest: a plain list, one step quieter */
@@ -692,6 +725,12 @@ main a:focus-visible {
         gap: var(--spacing-md);
     }
 
+    /* Three and a half years in 358px: the dots are specks */
+    .commits-caption,
+    #chart-commits {
+        display: none;
+    }
+
     /* Year groups stay visibly ahead of the item gap */
     .project-year {
         margin-top: var(--spacing-xl);
@@ -723,11 +762,17 @@ main a:focus-visible {
     /* Three pills do not fit beside the greeting on a phone: keep the second row close to it */
     header {
         row-gap: var(--spacing-xs);
-        margin-bottom: var(--spacing-md);
+        padding-top: var(--spacing-md);
     }
 
     /* A sentence at 34px takes four lines on a phone: the projects' phone range instead */
     #writing .project-name {
         font-size: calc(15px + 13px * var(--s, 0));
     }
+}
+
+/* Views fade into each other (script.js skips it for reduced motion) */
+::view-transition-old(root),
+::view-transition-new(root) {
+    animation-duration: 0.15s;
 }

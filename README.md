@@ -10,7 +10,7 @@ It has three views:
 - **projects**: what keeps me fresh
 - **writing**: what people liked, on Reddit and LinkedIn
 
-Plain HTML, CSS and JavaScript, with D3 for the charts and the map. No build step:
+Plain HTML, CSS and JavaScript, with D3 for the map. The fonts and the map files are in this repo, there is no build step:
 
 ```
 python3 -m http.server

@@ -61,31 +61,25 @@
 }
     </script>
 
-    <link rel="icon" type="image/x-icon" href="favicon.ico">
+    <link rel="icon" href="favicon.ico" sizes="16x16">
+    <link rel="icon" type="image/svg+xml" href="icon.svg">
+    <meta name="theme-color" content="#fafaf9">
 
-    <!-- Performance hints -->
-    <link rel="preconnect" href="https://cdn.jsdelivr.net">
-    <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
-    <!-- Web fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-
-    <!-- D3.js and TopoJSON -->
-    <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js" crossorigin="anonymous"></script>
-
-    <!-- Styles -->
-    <link rel="stylesheet" href="styles.css?v=14">
+    <!-- Everything the page needs is served from here: no CDN, no font service -->
+    <link rel="preload" href="fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="styles.css?v=15">
+    <script defer src="vendor/d3-array.min.js"></script>
+    <script defer src="vendor/d3-geo.min.js"></script>
+    <script defer src="vendor/topojson-client.min.js"></script>
+    <script defer src="script.js?v=19"></script>
 </head>
 <body>
 <header>
     <h1>Hi! I'm Ivan <span aria-hidden="true">👋</span></h1>
     <nav id="view-nav" aria-label="Sections">
-        <button type="button" data-view="journey" aria-pressed="true">journey</button>
-        <button type="button" data-view="projects" aria-pressed="false">projects</button>
-        <button type="button" data-view="writing" aria-pressed="false">writing</button>
+        <a href="#journey" data-view="journey" aria-current="page">journey</a>
+        <a href="#projects" data-view="projects">projects</a>
+        <a href="#writing" data-view="writing">writing</a>
     </nav>
 </header>
 
@@ -98,7 +92,7 @@
         <div id="chart-flags" role="img" aria-label="Time lived in each country, shown as scaled flags"></div>
 
         <p class="chart-caption">…and this is by city:</p>
-        <div id="chart-cities" role="img" aria-label="Time lived in each city"></div>
+        <div id="chart-cities" role="group" aria-label="Time lived in each city"></div>
 
         <p class="chart-caption">…and this is on timeline:</p>
         <div id="chart-timeline" role="img" aria-label="Chronological timeline of where I lived"></div>
@@ -109,7 +103,6 @@
             <div id="map-container">
                 <canvas id="map" aria-hidden="true"></canvas>
                 <div id="map-overlays"></div>
-                <div id="tooltip"></div>
             </div>
         </div>
     </section>
@@ -117,30 +110,32 @@
     <section id="projects" hidden>
         <p class="view-intro">And this is what keeps me fresh:</p>
         <div id="projects-scroll">
-            <!-- Featured: name size = sqrt(days with a commit), like the city list. data-days is read by
-                 `gh api "repos/siropkin/<repo>/commits?author=siropkin&per_page=100" --paginate --jq '.[].commit.author.date[:10]' | sort -u | wc -l` -->
+            <!-- Featured: name size = sqrt(days with a commit), like the city list. The days: COMMIT_DAYS in script.js -->
             <ul class="projects-list featured">
-                <li data-days="34" data-repo="siropkin/chrome-bridge" data-store="cws:kmhjlnokjigmnimgjjmiahlinjbcebkg">
-                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🔌 </span><a href="https://github.com/siropkin/chrome-bridge" target="_blank" rel="noopener">chrome-bridge</a></span><span class="project-meta"><span title="days with a commit">34 days</span></span></div>
+                <li data-repo="siropkin/chrome-bridge" data-store="cws:kmhjlnokjigmnimgjjmiahlinjbcebkg">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🔌 </span><a href="https://github.com/siropkin/chrome-bridge" target="_blank" rel="noopener">chrome-bridge</a></span><span class="project-meta"></span></div>
                     <p>let any AI agent drive your real logged-in Chrome — tabs, sessions, SSO — via one CLI and one extension, zero dependencies</p>
                 </li>
-                <li data-days="32" data-repo="siropkin/kursor" data-store="jb:22072">
-                    <div class="project-line"><span class="project-name"><span aria-hidden="true">⌨️ </span><a href="https://github.com/siropkin/kursor" target="_blank" rel="noopener">kursor</a></span><span class="project-meta"><span title="days with a commit">32 days</span></span></div>
+                <li data-repo="siropkin/kursor" data-store="jb:22072">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">⌨️ </span><a href="https://github.com/siropkin/kursor" target="_blank" rel="noopener">kursor</a></span><span class="project-meta"></span></div>
                     <p>keyboard language indicator on your cursor, for <a href="https://github.com/siropkin/kursor" target="_blank" rel="noopener">IntelliJ</a> and <a href="https://github.com/siropkin/kursor-vscode" target="_blank" rel="noopener">VS Code</a></p>
                 </li>
-                <li data-days="20" data-repo="siropkin/offer-radar">
-                    <div class="project-line"><span class="project-name"><span aria-hidden="true">📡 </span><a href="https://srdkn.com/offer-radar/" target="_blank" rel="noopener">offer radar</a></span><span class="project-meta"><span title="days with a commit">20 days</span></span></div>
+                <li data-repo="siropkin/offer-radar">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">📡 </span><a href="https://srdkn.com/offer-radar/" target="_blank" rel="noopener">offer radar</a></span><span class="project-meta"></span></div>
                     <p>every recruiter pitch I've received, logged &amp; answered</p>
                 </li>
-                <li data-days="17" data-repo="siropkin/robinhood-ai-trading-bot">
-                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🤖 </span><a href="https://github.com/siropkin/robinhood-ai-trading-bot" target="_blank" rel="noopener">robinhood-ai-trading-bot</a></span><span class="project-meta"><span title="days with a commit">17 days</span></span></div>
+                <li data-repo="siropkin/robinhood-ai-trading-bot">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🤖 </span><a href="https://github.com/siropkin/robinhood-ai-trading-bot" target="_blank" rel="noopener">robinhood-ai-trading-bot</a></span><span class="project-meta"></span></div>
                     <p>simple AI-powered trading bot for Robinhood</p>
                 </li>
-                <li data-days="3" data-repo="siropkin/side-project-census">
-                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🛠️ </span><a href="https://srdkn.com/side-project-census/" target="_blank" rel="noopener">side project census</a></span><span class="project-meta"><span title="days with a commit">3 days</span></span></div>
+                <li data-repo="siropkin/side-project-census">
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🛠️ </span><a href="https://srdkn.com/side-project-census/" target="_blank" rel="noopener">side project census</a></span><span class="project-meta"></span></div>
                     <p>year-to-date census of r/SideProject: 90,758 side projects classified and counted — what people build, ship, and mostly launch to one upvote</p>
                 </li>
             </ul>
+
+            <p class="chart-caption commits-caption">…and this is when:</p>
+            <div id="chart-commits" role="img"></div>
 
             <p class="chart-caption">…and the rest:</p>
 
@@ -168,7 +163,7 @@
                  LinkedIn posts have no titles: theirs are a phrase from the post. -->
             <ul class="projects-list featured">
                 <li data-likes="75">
-                    <div class="project-line"><span class="project-name"><a href="https://www.reddit.com/r/washingtondc/comments/1kh4k0v/i_built_a_map_of_all_the_best_playgrounds_in_the/" target="_blank" rel="noopener">🛝 I built a map of all the best playgrounds in the DMV area - free to use!</a></span></div>
+                    <div class="project-line"><span class="project-name"><span aria-hidden="true">🛝 </span><a href="https://www.reddit.com/r/washingtondc/comments/1kh4k0v/i_built_a_map_of_all_the_best_playgrounds_in_the/" target="_blank" rel="noopener">I built a map of all the best playgrounds in the DMV area - free to use!</a></span></div>
                     <p class="project-meta"><span title="upvotes on Reddit">75 upvotes</span> · r/washingtondc · <time datetime="2025-05-07">May 7, 2025</time></p>
                 </li>
                 <li data-likes="62">
@@ -204,6 +199,6 @@
 </footer>
 </main>
 
-<script src="script.js?v=17"></script>
+<div id="tooltip" aria-hidden="true"></div>
 </body>
 </html>
