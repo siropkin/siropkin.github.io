@@ -6,7 +6,7 @@ const locations = [
         country: "Russia",
         city: "Chaykovsky",
         coordinates: [54.1277, 56.7661],
-        startDate: new Date(1985, 8, 19),
+        startDate: new Date(1985, 8, 30),
         endDate: new Date(2005, 9, 1),
         description: "Born to code"
     },
